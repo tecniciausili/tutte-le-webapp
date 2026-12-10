@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="it" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#008fd3">
+<title>Giroscopio · PlayerCT</title>
+<link rel="icon" type="image/png" href="asset/img/logo.png">
+<link rel="stylesheet" href="asset/css/lfo.css">
+<link rel="stylesheet" href="asset/fonts/bootstrap-icons/bootstrap-icons.css">
+<!-- Giroscopio di PlayerCT (9/12/2026): sensore WitMotion WT901BLECL / WT9011DCL sulla testa,
+     con gli angoli calcolati dal sensore e l'azzeramento con la gravità (dalla livella WitMotion).
+     Funzionamento: si AZZERA nella posizione abituale dell'utente (quella da cambiare) e si
+     sceglie la tolleranza; ogni posizione fuori dalla tolleranza, in qualsiasi direzione
+     (di lato, avanti/indietro, girata), fa partire il rinforzo; tornando nella posizione
+     abituale il rinforzo va in pausa.
+     La pagina si usa in due modi:
+     - da sola (Configurazione › «Apri giroscopio»): parametri e prove;
+     - dentro il player (index.html la apre in un riquadro con ?attivita=1): resta aperta
+       per tutta l'attività, così il collegamento Bluetooth non si perde (il sensore accetta
+       un solo collegamento), e manda al player «fuori» / «dentro». -->
+<style>
+.griglia { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 1rem; }
+@media (max-width: 820px) { .griglia { grid-template-columns: 1fr; } }
+svg { display: block; width: 100%; height: auto; }
+#stato-coll { font-size: .95rem; color: var(--muted-color); font-weight: 600; }
+#stato-coll.on { color: var(--ok-color); }
+#stato-coll.err { color: var(--danger-color); }
+/* passi */
+.passi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+@media (max-width: 820px) { .passi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.passo { display: flex; gap: .6rem; align-items: center; padding: .7rem .8rem; border-radius: 14px; background: #f2f7fa; border: 2px solid transparent; font-size: .95rem; line-height: 1.25; }
+.passo .num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #d7e6ef; color: var(--primary-dark); display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.passo.fatto .num { background: var(--ok-color); color: #fff; }
+.passo.fatto .num span { display: none; }
+.passo.fatto .num::after { content: "✓"; }
+.passo.ora { border-color: var(--primary-color); background: var(--primary-soft); }
+/* vista */
+.viste { display: flex; gap: .4rem; justify-content: center; margin-bottom: .8rem; flex-wrap: wrap; }
+.viste .btn-secondario { padding: 8px 18px; font-size: .95rem; }
+.cornice { position: relative; border-radius: 50%; transition: box-shadow .3s; max-width: 460px; margin: 0 auto; }
+.cornice.fuori { box-shadow: 0 0 0 6px var(--ok-color), 0 0 28px 8px rgba(46, 157, 87, .45); }
+.segnale { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); background: var(--ok-color); color: #fff; font-weight: 700; font-size: 1.1rem; padding: 6px 16px; border-radius: 18px; white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.cornice.fuori .segnale { opacity: 1; }
+#avatar { position: relative; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #0e1417; }
+#avatar canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#avviso3d { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20%; color: #cfd8dc; }
+#barra-giro { max-width: 460px; margin: .6rem auto 0; }
+.auto { max-width: 460px; margin: .9rem auto 0; padding: .7rem .9rem; border-radius: 14px; background: #f2f7fa; }
+.auto label { font-weight: 600; font-size: .95rem; }
+.auto input[type=range] { width: 100%; }
+.auto-barra { height: 10px; border-radius: 5px; background: #dfe8ee; overflow: hidden; margin-top: .3rem; }
+#auto-pieno { height: 100%; width: 0; background: var(--warn-color); transition: width .1s linear; }
+.auto.spento #auto-pieno { width: 0 !important; }
+.auto .helper-text { display: block; margin: .3rem 0 0; font-variant-numeric: tabular-nums; }
+.esito { margin-top: 1rem; padding: .9rem 1.1rem; border-radius: 14px; background: #f2f7fa; border-left: 8px solid #b0bec5; }
+.esito b { display: block; font-size: 1.3rem; }
+.esito span { color: var(--muted-color); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.esito.dentro { border-left-color: var(--warn-color); background: #fff6e6; }
+.esito.fuori { border-left-color: var(--ok-color); background: #e9f7ee; }
+/* misure */
+.misure { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.misura { background: #f2f7fa; border-radius: 12px; padding: .5rem .7rem; }
+.misura span { display: block; color: var(--muted-color); font-size: .8rem; line-height: 1.2; min-height: 2.4em; }
+.misura b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.misura b small { display: block; font-size: .8rem; font-weight: 600; color: var(--muted-color); }
+#batt { color: var(--muted-color); font-size: .85rem; margin: .5rem 0 0; }
+.azzera { margin-top: 1rem; }
+.zero-st { margin: .5rem 0 0; font-weight: 600; font-size: .95rem; }
+.valore { color: var(--primary-color); }
+details.altre { margin-top: 1rem; border-top: 1px solid #e3ecf1; padding-top: .8rem; }
+details.altre summary { cursor: pointer; font-weight: 600; color: var(--primary-dark); }
+.righe2 { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .5rem; }
+.righe2 .btn-secondario { padding: 10px 12px; font-size: .9rem; }
+.avvia-box { margin-top: 1.2rem; text-align: center; }
+#b-torna { position: fixed; left: 16px; bottom: 16px; z-index: 50; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); font-size: 1.05rem; padding: 14px 24px; }
+.app-main { padding-bottom: 5rem !important; }
+.avvia-box .helper-text { margin-top: .6rem; }
+.collega .btn-primario, .collega .btn-secondario { padding: 9px 16px; font-size: .95rem; }
+</style>
+</head>
+<body class="lfo">
+<header class="app-header">
+  <div class="header-content">
+    <div class="header-actions-left">
+      <img class="logo-lega" src="asset/img/logo-lega-filo-oro.png" alt="Lega del Filo d'Oro">
+      <button type="button" class="btn-tondo" id="b-indietro" title="Indietro" aria-label="Indietro"><i class="bi bi-arrow-left"></i></button>
+    </div>
+    <h1 class="app-title">Giroscopio</h1>
+    <div class="header-actions-right collega">
+      <span id="stato-coll">Sensore non collegato</span>
+      <button type="button" class="btn-primario" id="b-ble"><i class="bi bi-bluetooth"></i> Collega</button>
+      <button type="button" class="btn-secondario" id="b-usb" title="Sensore collegato con il cavo USB">USB</button>
+      <button type="button" class="btn-secondario" id="b-stacca" hidden>Scollega</button>
+    </div>
+  </div>
+</header>
+
+<main class="app-main">
+  <div class="messaggio" id="avviso" hidden></div>
+
+  <div class="panel">
+    <div class="passi">
+      <div class="passo" id="p1"><div class="num"><span>1</span></div><div>Collega il sensore</div></div>
+      <div class="passo" id="p2"><div class="num"><span>2</span></div><div>Utente nella sua posizione abituale: <b>AZZERA</b></div></div>
+      <div class="passo" id="p3"><div class="num"><span>3</span></div><div>Scegli la tolleranza e prova</div></div>
+      <div class="passo" id="p4"><div class="num"><span>4</span></div><div id="p4-testo">Avvia il rinforzo</div></div>
+    </div>
+  </div>
+
+  <div class="griglia">
+    <div class="panel">
+      <div class="viste">
+        <button type="button" class="btn-secondario attivo" id="s-livella">Livella</button>
+        <button type="button" class="btn-secondario" id="s-faccino">Faccino</button>
+        <button type="button" class="btn-secondario" id="s-modello">Ragazzo 3D</button>
+      </div>
+      <div class="cornice" id="cornice">
+        <svg id="livella" viewBox="-138 -138 276 276" aria-label="Livella a bolla">
+          <g id="fondo"></g>
+          <circle id="zona" r="0" fill="rgba(224,138,0,.13)" stroke="#e08a00" stroke-width="2.5" stroke-dasharray="7 5" visibility="hidden"/>
+          <g id="bolla"><circle r="16" id="bc" fill="#90a4ae"/><circle cx="-5" cy="-5" r="4" fill="#fff"/></g>
+        </svg>
+        <div id="avatar" hidden><canvas id="tela3d"></canvas><div id="avviso3d"></div></div>
+        <svg id="faccino" viewBox="-138 -138 276 276" aria-label="Volto che segue la testa" hidden>
+          <circle r="130" fill="#e6f3fa"/>
+          <g id="testa">
+            <circle r="96" fill="#fbbf24" stroke="#d97706" stroke-width="3"/>
+            <g id="lineamenti" stroke-linecap="round">
+              <g id="sopracciglia" stroke="#7c2d12" stroke-width="5" fill="none">
+                <path d="M-50,-48 Q-35,-58 -20,-48"/><path d="M20,-48 Q35,-58 50,-48"/>
+              </g>
+              <g id="occhi">
+                <ellipse cx="-35" cy="-18" rx="15" ry="18" fill="#fff"/>
+                <ellipse cx="35" cy="-18" rx="15" ry="18" fill="#fff"/>
+                <g id="pupille" fill="#1f2937">
+                  <circle cx="-35" cy="-18" r="8"/><circle cx="35" cy="-18" r="8"/>
+                  <circle cx="-38" cy="-21" r="2.5" fill="#fff"/><circle cx="32" cy="-21" r="2.5" fill="#fff"/>
+                </g>
+              </g>
+              <ellipse cx="-60" cy="22" rx="13" ry="8" fill="#f87171" opacity=".45"/>
+              <ellipse cx="60" cy="22" rx="13" ry="8" fill="#f87171" opacity=".45"/>
+              <path d="M0,0 Q-7,14 0,16" stroke="#d97706" stroke-width="4" fill="none"/>
+              <path id="bocca" d="M-32,40 Q0,58 32,40" stroke="#7c2d12" stroke-width="6" fill="none"/>
+              <ellipse id="boccaO" cx="0" cy="46" rx="13" ry="16" fill="#7c2d12" opacity="0"/>
+            </g>
+          </g>
+        </svg>
+        <div class="segnale">♪ Rinforzo in corso</div>
+      </div>
+      <!-- girata (no): conta anche lei; la zona arancione è la tolleranza -->
+      <svg id="barra-giro" viewBox="-75 -16 150 37" aria-label="Girata"></svg>
+      <!-- riazzeramento automatico: se l'utente torna nella posizione sbagliata (dentro la tolleranza,
+           anche non proprio uguale) e resta ferma (entro «Ferma entro») per il tempo scelto, quella diventa
+           la nuova posizione abituale (la tolleranza resta). In una posizione nuova (rinforzo) no. -->
+      <div class="auto" id="auto">
+        <label for="auto-s">Riazzeramento automatico: <span class="valore" id="auto-v">dopo 30 s ferma</span></label>
+        <input id="auto-s" type="range" min="20" max="300" step="10" value="30" aria-describedby="auto-st">
+        <label for="fermo-g" style="display:block;margin-top:.4rem">Ferma entro: <span class="valore" id="fermo-v">± 5°</span></label>
+        <input id="fermo-g" type="range" min="2" max="15" step="1" value="5">
+        <div class="auto-barra" aria-hidden="true"><div id="auto-pieno"></div></div>
+        <span class="helper-text" id="auto-st"></span>
+      </div>
+      <div class="esito" id="esito"><b id="esito-t">–</b><span id="esito-s"></span></div>
+    </div>
+
+    <div class="panel">
+      <h3><i class="bi bi-compass"></i> Posizione della testa</h3>
+      <div class="misure">
+        <div class="misura"><span>Di lato (orecchio verso la spalla)</span><b id="lato">–</b></div>
+        <div class="misura"><span>Avanti / indietro (sì)</span><b id="avanti">–</b></div>
+        <div class="misura"><span>Girata (no)</span><b id="giro">–</b></div>
+      </div>
+      <p id="batt">Batteria –</p>
+
+      <div class="azzera">
+        <button type="button" class="btn-primario btn-largo" id="b-azzera" disabled><i class="bi bi-bullseye"></i> AZZERA: questa è la posizione abituale</button>
+        <p class="zero-st" id="zero-st">Posizione abituale: non ancora azzerata</p>
+        <p class="helper-text">L'utente sta nella posizione che assume di solito (quella da cambiare): premi AZZERA. Da lì, ogni posizione fuori dalla tolleranza fa partire il rinforzo; tornando qui il rinforzo va in pausa. Se l'utente torna nella posizione abituale (dentro la tolleranza, anche non proprio uguale) e resta fermo per il tempo scelto sotto la livella, la posizione abituale viene ricalcolata lì, con la stessa tolleranza. In una posizione nuova (rinforzo) il rinforzo continua.</p>
+      </div>
+
+      <div class="form-group">
+        <label for="margine">Tolleranza: <span class="valore" id="margine-v">± 8°</span></label>
+        <input id="margine" type="range" min="2" max="30" step="1" value="8">
+        <span class="helper-text" style="margin:0">Quanto può muoversi la testa senza far partire il rinforzo (cerchio arancione).</span>
+        <label class="spunta" style="margin-top:.5rem"><input type="checkbox" id="conta-giro"> Conta anche la girata (no, destra-sinistra)</label>
+        <span class="helper-text" style="margin:0" id="conta-giro-nota"></span>
+      </div>
+
+      <details class="altre">
+        <summary>Altre impostazioni</summary>
+        <div class="form-group">
+          <label for="fuori-ms">Per far partire: fuori per almeno <span class="valore" id="fuori-v">0,5 s</span></label>
+          <input id="fuori-ms" type="range" min="0" max="3000" step="100" value="500">
+          <span class="helper-text" style="margin:0">Scarta i movimenti di passaggio.</span>
+        </div>
+        <div class="form-group">
+          <label for="dentro-ms">Per mettere in pausa: di nuovo nella posizione abituale per almeno <span class="valore" id="dentro-v">1 s</span></label>
+          <input id="dentro-ms" type="range" min="0" max="5000" step="100" value="1000">
+        </div>
+        <p class="etichetta" style="margin:1rem 0 0">Direzioni del sensore</p>
+        <p class="helper-text">Inclina la testa verso la spalla destra: la bolla deve andare a destra. Abbassa la testa: deve andare in basso. Gira a destra: «Girata» deve dire destra. Se va al contrario, tocca il pulsante di quel movimento.</p>
+        <div class="righe2">
+          <button type="button" class="btn-secondario" id="v-lato">Inverti di lato</button>
+          <button type="button" class="btn-secondario" id="v-avanti">Inverti avanti/indietro</button>
+          <button type="button" class="btn-secondario" id="v-giro">Inverti girata</button>
+          <button type="button" class="btn-secondario" id="v-scambia">Scambia lato e avanti</button>
+        </div>
+        <label class="spunta" id="riga-suono" style="margin-top:1rem"><input type="checkbox" id="suono"> Suono di prova: tre bip quando l'utente si sposta dalla sua posizione solita (lì partirebbe il rinforzo)</label>
+        <p class="helper-text">Le impostazioni restano su questo dispositivo.</p>
+      </details>
+
+      <div class="avvia-box" id="avvia-box" hidden>
+        <button type="button" class="btn-avvia btn-largo" id="b-avvia" disabled><i class="bi bi-play-fill"></i> AVVIA IL RINFORZO</button>
+        <p class="helper-text" id="avvia-nota">Prima collega il sensore e premi AZZERA.</p>
+      </div>
+      <div class="avvia-box" id="nota-prove">
+        <button type="button" class="btn-avvia btn-largo" id="b-avanti" disabled>Fatto: scegli l'utente e avvia ›</button>
+        <p class="helper-text" id="avanti-nota">Prima collega il sensore e premi AZZERA.</p>
+      </div>
+    </div>
+  </div>
+</main>
+<button type="button" class="btn-primario" id="b-torna"><i class="bi bi-arrow-left"></i> Torna al Player CT</button>
+
+<script src="asset/js/wit.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+// La pagina vive sempre dentro il player (index.html la apre in un riquadro con ?attivita=1):
+// così tornando al player il collegamento Bluetooth resta. Aperta da sola, porta al player.
+const ATTIVITA = new URLSearchParams(location.search).has("attivita") && window.parent !== window;
+if (!ATTIVITA) location.replace("index.html#giroscopio");
+let avvio = false;              // true: il player aspetta «AVVIA IL RINFORZO» (dopo AVVIA ATTIVITÀ)
+const OK = "#2e9d57", ATTESA = "#e08a00", SPENTO = "#90a4ae";
+const LR = 118, BR = 16;
+const PASSO = 5, LIVMAX = 30;          // anelli ogni 5°, bordo della livella a 30°
+const RAD = Math.PI / 180;
+const K = (LR - BR - 6) / LIVMAX;      // gradi -> unità della livella
+function leggiLS(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function scriviLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+const virgola = v => String(v).replace(".", ",");
+function conVerso(v, piu, meno) {
+  if (v == null) return "–";
+  if (Math.abs(v) < 0.5) return "0°<small>dritta</small>";
+  return `${Math.abs(v).toFixed(0)}°<small>${v > 0 ? piu : meno}</small>`;
+}
+function avviso(t) { $("avviso").textContent = t || ""; $("avviso").hidden = !t; }
+function statoColl(t, c) { $("stato-coll").textContent = t; $("stato-coll").className = c || ""; }
+
+// =====================================================================
+// SENSORE: collegamento Bluetooth / USB
+// =====================================================================
+const SERV_BLE = ["0000ffe5-0000-1000-8000-00805f9a34fb", "0000ffe0-0000-1000-8000-00805f9a34fb"];
+const CAR_NOTIFICA = "0000ffe4-0000-1000-8000-00805f9a34fb";
+const CAR_SCRIVI = "0000ffe9-0000-1000-8000-00805f9a34fb";
+let collegamento = null, timerBatt = null;
+let angSens = null;                    // ultimi angoli del sensore [roll, pitch, yaw]
+let ultimoDato = 0;
+
+const lettore = wit.creaLettore(d => {
+  if (d.tipo === "moto" || d.tipo === "ang11") { angSens = d.ang; ultimoDato = Date.now(); nuovaLettura(); }
+  else if (d.tipo === "batt") $("batt").textContent = `Batteria del sensore ${d.volt.toFixed(2).replace(".", ",")} V · circa ${d.perc}%`;
+});
+const leggi = reg => collegamento && collegamento.scrivi(wit.comandoLeggi(reg)).catch(() => {});
+
+async function collegaBLE() {
+  if (!navigator.bluetooth) { avviso("Questo browser non può usare il Bluetooth: apri PlayerCT con Chrome o Edge (su iPad e iPhone non è possibile)."); return; }
+  let disp;
+  try {
+    disp = await navigator.bluetooth.requestDevice({filters: [{namePrefix: "WT"}, {services: [SERV_BLE[0]]}], optionalServices: SERV_BLE});
+  } catch (e) { if (e.name !== "NotFoundError") avviso("Bluetooth: " + e.message); return; }
+  statoColl("Collego " + (disp.name || "il sensore") + "…");
+  try {
+    const server = await disp.gatt.connect();
+    let notifica = null, scrivi = null;
+    for (const s of await server.getPrimaryServices())
+      for (const c of await s.getCharacteristics()) {
+        if (c.uuid === CAR_NOTIFICA) notifica = c;
+        if (c.uuid === CAR_SCRIVI) scrivi = c;
+      }
+    if (!notifica) throw new Error("il sensore non manda i dati (manca ffe4)");
+    notifica.addEventListener("characteristicvaluechanged", ev => {
+      const v = ev.target.value; lettore.aggiungi(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    });
+    await notifica.startNotifications();
+    disp.addEventListener("gattserverdisconnected", () => {
+      if (collegamento && collegamento.tipo === "Bluetooth") { avviso("Il sensore si è scollegato (spento, scarico o troppo lontano). Ricollegalo e premi di nuovo AZZERA."); fine(); }
+    });
+    collegamento = {
+      tipo: "Bluetooth",
+      async scrivi(b) { if (!scrivi) return; if (scrivi.properties.writeWithoutResponse) await scrivi.writeValueWithoutResponse(b); else await scrivi.writeValueWithResponse(b); },
+      async chiudi() { const c = collegamento; collegamento = null; try { disp.gatt.disconnect(); } catch (e) {} collegamento = c; }
+    };
+    inizia("Collegato: " + (disp.name || "sensore"));
+  } catch (e) {
+    try { disp.gatt.disconnect(); } catch (_) {}
+    statoColl("Sensore non collegato", "err");
+    avviso("Bluetooth: " + e.message + ". Se il sensore è collegato a un altro computer o a un'altra pagina, scollegalo là oppure spegnilo e riaccendilo.");
+  }
+}
+async function collegaUSB() {
+  if (!("serial" in navigator)) { avviso("Questo browser non può usare la USB: apri PlayerCT con Chrome o Edge sul computer."); return; }
+  let porta;
+  try { porta = await navigator.serial.requestPort({filters: [{usbVendorId: 0x1a86}, {usbVendorId: 0x10c4}]}); } catch (e) { return; }
+  try { await porta.open({baudRate: 115200}); }
+  catch (e) { avviso("Non riesco ad aprire la porta: forse la usa un altro programma o un'altra pagina. " + e.message); return; }
+  const lu = porta.readable.getReader();
+  let vivo = true;
+  collegamento = {
+    tipo: "USB",
+    async scrivi(b) { const w = porta.writable.getWriter(); try { await w.write(b); } finally { w.releaseLock(); } },
+    async chiudi() { vivo = false; try { await lu.cancel(); } catch (e) {} lu.releaseLock(); try { await porta.close(); } catch (e) {} }
+  };
+  inizia("Collegato con USB");
+  (async () => {
+    try { while (vivo) { const {value, done} = await lu.read(); if (done) break; if (value) lettore.aggiungi(value); } }
+    catch (e) { if (vivo) avviso("USB interrotta: " + e.message); }
+    if (vivo) fine();
+  })();
+}
+function inizia(t) {
+  avviso(""); statoColl(t, "on");
+  $("b-ble").hidden = $("b-usb").hidden = true; $("b-stacca").hidden = false;
+  leggi(wit.REG.BATT);
+  timerBatt = setInterval(() => leggi(wit.REG.BATT), 10000);
+  aggiornaPassi(); inviaStato();
+}
+function fine() {
+  clearInterval(timerBatt); collegamento = null; angSens = null; T = null;
+  statoColl("Sensore non collegato");
+  $("b-ble").hidden = $("b-usb").hidden = false; $("b-stacca").hidden = true;
+  $("batt").textContent = "Batteria –";
+  togliZero();                        // con un nuovo collegamento si azzera di nuovo
+  valuta();
+}
+async function stacca() { const c = collegamento; if (!c) return; clearInterval(timerBatt); await c.chiudi(); fine(); }
+$("b-ble").onclick = collegaBLE; $("b-usb").onclick = collegaUSB; $("b-stacca").onclick = stacca;
+if (!navigator.bluetooth && !("serial" in navigator)) avviso("Per collegarsi al sensore serve Chrome o Edge su computer (o Chrome su Android).");
+
+// =====================================================================
+// ANGOLI: azzeramento con la gravità
+// =====================================================================
+// AZZERA prende la posizione di quel momento come zero: gli angoli sono misurati in una terna
+// con la verticale vera e la direzione orizzontale del sensore in quel momento
+// (angoli = F0ᵀ·R·R0ᵀ·F0), così inclinazioni e girata restano separate.
+function matrice(ang) {        // angoli Z-Y-X del sensore -> R = Rz(yaw) Ry(pitch) Rx(roll)
+  const [r, p, y] = ang.map(a => a * RAD);
+  const cr = Math.cos(r), sr = Math.sin(r), cp = Math.cos(p), sp = Math.sin(p), cy = Math.cos(y), sy = Math.sin(y);
+  return [[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+          [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+          [-sp, cp * sr, cp * cr]];
+}
+const per = (A, B) => [0, 1, 2].map(i => [0, 1, 2].map(j => A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j]));
+const trasposta = A => [0, 1, 2].map(i => [0, 1, 2].map(j => A[j][i]));
+const eulero = M => [Math.atan2(M[2][1], M[2][2]) / RAD, Math.asin(Math.max(-1, Math.min(1, -M[2][0]))) / RAD, Math.atan2(M[1][0], M[0][0]) / RAD];
+let zero = null;               // {A: F0ᵀ, B: R0ᵀ·F0}
+const angoliDi = R => eulero(zero ? per(per(zero.A, R), zero.B) : R);
+let ultimoAuto = null;          // ora dell'ultimo riazzeramento automatico
+function azzera(auto, ang) {     // ang: angoli del sensore da usare (di base l'ultima lettura)
+  if (!angSens) { avviso("Prima collega il sensore e aspetta che arrivino i dati."); return; }
+  const R0 = matrice(ang || angSens);
+  const dir = Math.abs(R0[2][0]) < 0.9 ? Math.atan2(R0[1][0], R0[0][0]) : Math.atan2(R0[1][1], R0[0][1]) - Math.PI / 2;
+  const F0 = matrice([0, 0, dir / RAD]);
+  zero = {A: trasposta(F0), B: per(trasposta(R0), F0)};
+  fuori = grezzo = false; fermo = null;
+  ultimoAuto = auto === true ? new Date() : null;
+  aggiornaSuono(); nuovaLettura(); aggiornaPassi(); inviaStato();
+}
+function togliZero() { zero = null; fuori = grezzo = false; fermo = null; ultimoAuto = null; aggiornaPassi(); inviaStato(); }
+$("b-azzera").onclick = () => azzera(false);
+
+// versi e assi: dipendono da come il sensore è montato sulla testa.
+// Di base (sensore in verticale, asse Y in alto): sì = roll, verso la spalla = -pitch, no = -yaw
+// (provato sulla testa con la livella WitMotion, 7-8/12/2026).
+const versi = Object.assign({lato: false, avanti: false, giro: false, scambia: false}, leggiLS("playerct-giro-versi", {}));
+function mostraVersi() { for (const k in versi) $("v-" + k).classList.toggle("attivo", versi[k]); }
+for (const k in versi) $("v-" + k).onclick = () => { versi[k] = !versi[k]; scriviLS("playerct-giro-versi", versi); mostraVersi(); if (angSens) nuovaLettura(); };
+mostraVersi();
+function testaDa(a) {           // [roll, pitch, yaw] -> {lato, avanti, giro} (destra, avanti, destra = positivi)
+  let lato = versi.scambia ? a[0] : -a[1], avanti = versi.scambia ? a[1] : a[0], giro = -a[2];
+  if (versi.lato) lato = -lato;
+  if (versi.avanti) avanti = -avanti;
+  if (versi.giro) giro = -giro;
+  return {lato, avanti, giro};
+}
+
+// =====================================================================
+// PARAMETRI E DECISIONE: fuori dalla tolleranza = rinforzo
+// =====================================================================
+const par = Object.assign({margine: 8, fuoriMs: 500, dentroMs: 1000, suono: false, contaGiro: true, autoS: 30, fermoG: 5}, leggiLS("playerct-giro-param", {}));
+const salvaPar = () => scriviLS("playerct-giro-param", par);
+const BORDO = 1;                // isteresi: per tornare «dentro» bisogna rientrare di 1° oltre il bordo
+let T = null;                   // {lato, avanti, giro} rispetto allo zero
+let dist = null, fuori = false, grezzo = false, tGrezzo = 0;
+// riazzeramento automatico: «ferma» = entro par.fermoG gradi dal punto in cui è iniziato il conteggio;
+// i movimenti oltre quel margine più brevi di SCATTO ms (un colpo di tosse, un sobbalzo) non lo fanno ripartire
+const SCATTO = 1000;
+let fermo = null;               // {v: media [lato, avanti, giro], n: letture, t: inizio, tOltre: da quando è oltre il margine, d: scarto attuale}
+
+function nuovaLettura() {
+  if (!angSens) return;
+  T = testaDa(angoliDi(matrice(angSens)));
+  bersaglioG.l = T.lato; bersaglioG.a = T.avanti; bersaglioG.g = T.giro;
+  const lim = LR - BR - 4;
+  let dx = T.lato * K, dy = T.avanti * K;        // in avanti = in basso
+  const r = Math.hypot(dx, dy);
+  if (r > lim) { dx *= lim / r; dy *= lim / r; }
+  bersaglio.x = dx; bersaglio.y = dy;
+  valuta();
+}
+function valuta() {
+  const fresco = T && Date.now() - ultimoDato < 2500;
+  if (!fresco || !zero) { dist = null; grezzo = false; fermo = null; cambia(false); return; }
+  dist = Math.hypot(T.lato, T.avanti, par.contaGiro ? T.giro : 0);
+  const ora = Date.now(), raw = fuori ? dist > par.margine - BORDO : dist > par.margine;
+  if (raw !== grezzo) { grezzo = raw; tGrezzo = ora; }
+  if (raw !== fuori && ora - tGrezzo >= (raw ? par.fuoriMs : par.dentroMs)) cambia(raw);
+  contaFermo(ora);
+}
+// Riazzeramento automatico: conta solo nella posizione abituale (dentro la tolleranza, rinforzo
+// in pausa): l'utente è tornato nella posizione sbagliata, anche non proprio uguale. Se la testa
+// resta entro 2° dal punto di partenza per par.autoS secondi, la posizione abituale viene
+// ricalcolata lì, con la stessa tolleranza; se si sposta di più, il conteggio riparte da lì.
+// In una posizione nuova (fuori dalla tolleranza) il rinforzo continua e non si riazzera.
+function contaFermo(ora) {
+  if (!par.autoS || fuori) { fermo = null; return; }      // fuori = rinforzo (non i passaggi brevi oltre il bordo)
+  const v = [T.lato, T.avanti, par.contaGiro ? T.giro : 0];
+  const nuovo = () => ({v, a: angSens.slice(), n: 1, t: ora, tOltre: 0, d: 0});
+  if (!fermo) { fermo = nuovo(); return; }
+  fermo.d = Math.hypot(v[0] - fermo.v[0], v[1] - fermo.v[1], v[2] - fermo.v[2]);
+  if (fermo.d > par.fermoG) {
+    if (!fermo.tOltre) fermo.tOltre = ora;
+    if (ora - fermo.tOltre > SCATTO) fermo = nuovo();   // si è spostata davvero: si riparte da qui
+    return;
+  }
+  fermo.tOltre = 0;
+  fermo.n++;                                     // il punto di riferimento è la media delle letture (non una sola)
+  for (let i = 0; i < 3; i++) {
+    fermo.v[i] += (v[i] - fermo.v[i]) / fermo.n;
+    fermo.a[i] += (((angSens[i] - fermo.a[i] + 540) % 360) - 180) / fermo.n;   // media degli angoli del sensore (attenti al ±180°)
+  }
+  if (ora - fermo.t >= par.autoS * 1000) azzera(true, fermo.a);   // si ricalcola sulla posizione media di quel tempo
+}
+function mostraAuto() {
+  const el = $("auto"), on = !!par.autoS;
+  el.classList.toggle("spento", !on);
+  const ok = !!(zero && T && Date.now() - ultimoDato < 2500);
+  let testo, quota = 0;
+  if (!on) testo = "Spento: la posizione abituale cambia solo con AZZERA.";
+  else if (!ok) testo = "Parte dopo AZZERA, con i dati del sensore.";
+  else if (fuori || !fermo) testo = "In pausa: conta solo quando l'utente è nella posizione abituale (dentro la tolleranza). Durante il rinforzo non riazzera.";
+  else {
+    const s = (Date.now() - fermo.t) / 1000;
+    quota = Math.min(1, s / par.autoS);
+    testo = `Ferma da ${Math.floor(s)} s su ${par.autoS} (si muove di ${fermo.d.toFixed(1).replace(".", ",")}° su ${par.fermoG}°): poi la posizione abituale viene ricalcolata qui.`;
+  }
+  if (on && ultimoAuto) testo += ` Ultimo riazzeramento automatico alle ${ultimoAuto.toLocaleTimeString("it-IT")}.`;
+  $("auto-st").textContent = testo;
+  $("auto-pieno").style.width = (quota * 100).toFixed(1) + "%";
+}
+function cambia(v) {
+  if (v === fuori) return;
+  fuori = v;
+  aggiornaSuono();
+  inviaStato();
+}
+
+// parametri sulla pagina
+function mostraPar() {
+  $("margine").value = par.margine; $("margine-v").textContent = `± ${par.margine}°`;
+  $("fuori-ms").value = par.fuoriMs; $("fuori-v").textContent = virgola(par.fuoriMs / 1000) + " s";
+  $("dentro-ms").value = par.dentroMs; $("dentro-v").textContent = virgola(par.dentroMs / 1000) + " s";
+  $("suono").checked = par.suono;
+  $("conta-giro").checked = par.contaGiro;
+  $("auto-s").value = par.autoS || 20;
+  $("fermo-g").value = par.fermoG; $("fermo-v").textContent = `± ${par.fermoG}°`;
+  $("auto-v").textContent = !par.autoS ? "spento"
+    : "dopo " + (par.autoS < 60 ? par.autoS + " s" : Math.floor(par.autoS / 60) + " min" + (par.autoS % 60 ? " " + par.autoS % 60 + " s" : "")) + " ferma";
+  $("conta-giro-nota").textContent = par.contaGiro ? "Contano di lato, avanti/indietro e girata."
+    : "Contano solo di lato e avanti/indietro: girare la testa non fa partire il rinforzo.";
+}
+$("margine").oninput = () => { par.margine = +$("margine").value; salvaPar(); mostraPar(); valuta(); inviaStato(); };
+$("fuori-ms").oninput = () => { par.fuoriMs = +$("fuori-ms").value; salvaPar(); mostraPar(); };
+$("dentro-ms").oninput = () => { par.dentroMs = +$("dentro-ms").value; salvaPar(); mostraPar(); };
+$("conta-giro").onchange = () => { par.contaGiro = $("conta-giro").checked; salvaPar(); mostraPar(); valuta(); inviaStato(); };
+$("auto-s").oninput = () => { const v = +$("auto-s").value; par.autoS = v < 30 ? 0 : v; fermo = null; salvaPar(); mostraPar(); mostraAuto(); };
+$("fermo-g").oninput = () => { par.fermoG = +$("fermo-g").value; salvaPar(); mostraPar(); };
+$("suono").onchange = () => { par.suono = $("suono").checked; salvaPar(); aggiornaSuono(); };
+mostraPar();
+
+// suono di prova (solo nelle prove, non durante l'attività, dove c'è il player): quando l'utente
+// si sposta dalla posizione solita, tre bip brevi e poi silenzio. Si risente alla prossima uscita
+// (dopo essere tornato nella posizione solita).
+let audio = null, visibile = true, giaSuonato = false;
+function treBip() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+    [0, 0.25, 0.5].forEach(t => {
+      const o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + t;
+      o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.2, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+      o.start(t0); o.stop(t0 + 0.17);
+    });
+  } catch (e) {}
+}
+function aggiornaSuono() {
+  if (!fuori) { giaSuonato = false; return; }
+  if (!giaSuonato && par.suono && !avvio && visibile) { giaSuonato = true; treBip(); }
+}
+
+// =====================================================================
+// PASSI E COLLEGAMENTO CON IL PLAYER
+// =====================================================================
+function aggiornaPassi() {
+  const c = !!collegamento, z = !!zero;
+  $("p1").classList.toggle("fatto", c);
+  $("p2").classList.toggle("fatto", z);
+  $("p3").classList.toggle("fatto", z);
+  ["p1", "p2", "p3", "p4"].forEach(id => $(id).classList.remove("ora"));
+  $(!c ? "p1" : !z ? "p2" : avvio ? "p4" : "p3").classList.add("ora");
+  $("b-azzera").disabled = !c;
+  $("zero-st").textContent = !z ? "Posizione abituale: non ancora azzerata"
+    : ultimoAuto ? `✓ Posizione abituale riazzerata in automatico alle ${ultimoAuto.toLocaleTimeString("it-IT")}` : "✓ Posizione abituale azzerata";
+  $("zero-st").style.color = z ? OK : "";
+  $("b-avvia").disabled = !(c && z);
+  $("b-avanti").disabled = !(c && z);
+  $("avanti-nota").textContent = !c ? "Prima collega il sensore." : !z ? "Prima premi AZZERA con l'utente nella sua posizione solita."
+    : "Torni al player: scegli l'utente (la sua configurazione) e premi AVVIA ATTIVITÀ. Il sensore resta collegato.";
+  $("avvia-nota").textContent = !c ? "Prima collega il sensore." : !z ? "Prima premi AZZERA con l'utente nella sua posizione abituale."
+    : "Il player parte in attesa: il rinforzo va quando l'utente esce dalla tolleranza.";
+}
+function invia(m) { if (ATTIVITA) window.parent.postMessage(Object.assign({da: "giroscopio"}, m), location.origin); }
+function inviaStato() {
+  invia({tipo: "stato", fuori, d: dist, m: par.margine, collegato: !!collegamento,
+         dati: !!(T && Date.now() - ultimoDato < 2500), zero: !!zero, cg: par.contaGiro,
+         l: T ? T.lato : 0, a: T ? T.avanti : 0, g: T ? T.giro : 0});
+}
+$("b-avvia").onclick = () => { if (collegamento && zero) invia({tipo: "avvia"}); };
+$("b-indietro").onclick = $("b-torna").onclick = $("b-avanti").onclick = () => { visibile = false; aggiornaSuono(); invia({tipo: "indietro"}); };
+// il player dice se c'è un'attività che aspetta di partire
+function mostraModo() {
+  $("avvia-box").hidden = !avvio;
+  $("nota-prove").hidden = avvio;
+  $("riga-suono").hidden = avvio;
+  $("b-torna").innerHTML = '<i class="bi bi-arrow-left"></i> ' + (avvio ? "Torna alle configurazioni" : "Torna al Player CT");
+  $("b-indietro").title = avvio ? "Torna alle configurazioni" : "Torna al Player CT";
+  $("p4-testo").innerHTML = avvio ? "Avvia il rinforzo" : "Scegli l'utente e <b>AVVIA ATTIVITÀ</b>";
+  aggiornaPassi();
+}
+window.addEventListener("message", ev => {
+  if (ev.origin !== location.origin || !ev.data || ev.data.a !== "giroscopio") return;
+  if (ev.data.tipo === "modo") { avvio = !!ev.data.avvio; visibile = true; mostraModo(); aggiornaSuono(); }
+});
+setInterval(inviaStato, 100);                           // il player tiene sempre l'ultimo stato (e la bussola)
+invia({tipo: "pronta"});
+mostraModo();
+aggiornaPassi();
+
+// =====================================================================
+// LIVELLA
+// =====================================================================
+const SPICCHI = ["#dcebf7", "#d8f0f1", "#dcf1e3", "#eef2d8", "#f8ead8", "#f8dfdf", "#eadff4", "#e0e2f7"];
+function versoDi(g) {
+  if (g >= 352.5 || g < 7.5) return "testa indietro";
+  if (g < 45) return "indietro e a destra";
+  if (g < 135) return "inclinata verso destra";
+  if (g < 172.5) return "avanti e a destra";
+  if (g < 187.5) return "testa in avanti";
+  if (g < 225) return "avanti e a sinistra";
+  if (g < 315) return "inclinata verso sinistra";
+  return "indietro e a sinistra";
+}
+(function fondo() {
+  let s = `<circle r="${LR}" fill="#f4f8fb"/>`;
+  const punto = a => `${(LR * Math.sin(a * RAD)).toFixed(2)},${(-LR * Math.cos(a * RAD)).toFixed(2)}`;
+  SPICCHI.forEach((c, i) => { s += `<path d="M0,0 L${punto(i * 45)} A${LR},${LR} 0 0 1 ${punto(i * 45 + 45)} Z" fill="${c}"/>`; });
+  for (let a = 0; a < 360; a += 15) {
+    const forte = a % 45 === 0, sn = Math.sin(a * RAD), cs = Math.cos(a * RAD);
+    s += `<line x2="${(LR - 2) * sn}" y2="${-(LR - 2) * cs}" stroke="${forte ? "#a9bccb" : "#c8d6e0"}" stroke-width="${forte ? 1.2 : 0.8}"/>`;
+  }
+  s += `<line x1="${-LR + 2}" x2="${LR - 2}" stroke="#9fb3c3" stroke-width="1.5"/><line y1="${-LR + 2}" y2="${LR - 2}" stroke="#9fb3c3" stroke-width="1.5"/>`;
+  for (let g = PASSO; g <= LIVMAX; g += PASSO) {
+    const r = g * K;
+    s += `<circle r="${r}" fill="none" stroke="${g === LIVMAX ? "#7f97a9" : "#a9bccb"}" stroke-width="1.3"/>`;
+    s += `<text x="${r - 3}" y="-4" fill="#5f6b72" font-size="7" text-anchor="end" font-family="Segoe UI,Arial">${g}°</text>`;
+  }
+  s += `<circle r="${LR}" fill="none" stroke="#7f97a9" stroke-width="1.5"/>`;
+  const scritta = (x, y, t, rot) => `<text transform="translate(${x},${y}) rotate(${rot})" fill="#37474f" font-size="9" font-weight="700" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial">${t}</text>`;
+  s += scritta(0, -LR - 10, "indietro", 0) + scritta(0, LR + 10, "avanti", 0) + scritta(-LR - 10, 0, "sinistra", -90) + scritta(LR + 10, 0, "destra", 90);
+  $("fondo").innerHTML = s;
+})();
+
+// scritte: 10 volte al secondo (i dati arrivano 50 volte al secondo)
+setInterval(() => {
+  const fresco = T && Date.now() - ultimoDato < 2500;
+  if (!fresco) {
+    ["lato", "avanti", "giro"].forEach(id => $(id).textContent = "–");
+    if (T) { T = null; valuta(); }
+  } else {
+    $("lato").innerHTML = conVerso(T.lato, "destra", "sinistra");
+    $("avanti").innerHTML = conVerso(T.avanti, "avanti", "indietro");
+    $("giro").innerHTML = conVerso(T.giro, "destra", "sinistra");
+  }
+  const z = !!zero;
+  $("bc").setAttribute("fill", !fresco || !z ? SPENTO : fuori ? OK : ATTESA);
+  $("cornice").classList.toggle("fuori", !!(fresco && z && fuori));
+  $("zona").setAttribute("r", Math.max(BR + 2, par.margine * K).toFixed(1));
+  $("zona").setAttribute("visibility", z ? "visible" : "hidden");
+  const es = $("esito");
+  es.className = "esito" + (fresco && z ? (fuori ? " fuori" : " dentro") : "");
+  if (!collegamento) { $("esito-t").textContent = "Sensore non collegato"; $("esito-s").textContent = "Premi «Collega» in alto a destra e scegli il sensore WT…"; }
+  else if (!fresco) { $("esito-t").textContent = "Aspetto i dati del sensore…"; $("esito-s").textContent = "Se non arrivano: spegni e riaccendi il sensore, poi collegalo di nuovo."; }
+  else if (!z) {
+    $("esito-t").textContent = "Da azzerare";
+    $("esito-s").textContent = "Con l'utente nella sua posizione abituale premi AZZERA.";
+  } else {
+    const tot = Math.hypot(T.lato, T.avanti), g = (Math.atan2(T.lato, -T.avanti) / RAD + 360) % 360;
+    $("esito-t").textContent = fuori ? "Fuori dalla posizione abituale: il rinforzo va" : "Nella posizione abituale: il rinforzo è in pausa";
+    $("esito-s").textContent = `a ${dist.toFixed(1).replace(".", ",")}° dalla posizione abituale (tolleranza ${par.margine}°)` +
+      (tot >= 1 ? ` · ${versoDi(g)}` : "") + (par.contaGiro && Math.abs(T.giro) >= 1 ? ` · girata a ${T.giro > 0 ? "destra" : "sinistra"}` : "");
+  }
+  barraGiro();
+  mostraAuto();
+}, 100);
+
+// barra della girata: da 60° a sinistra a 60° a destra; zona arancione = tolleranza
+const GMAX = 60, GK = 64 / GMAX;
+function barraGiro() {
+  const el = $("barra-giro");
+  if (!el.firstChild) el.innerHTML =
+    '<rect x="-66" y="-5" width="132" height="10" rx="5" fill="#f4f8fb" stroke="#c8d6e0"/>' +
+    '<line x1="0" x2="0" y1="-8" y2="8" stroke="#9fb3c3" stroke-width="1.5"/>' +
+    '<rect class="zona" y="-7" height="14" rx="4" fill="rgba(224,138,0,.13)" stroke="#e08a00" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+    '<circle class="punto" r="6"/>' +
+    '<text x="-66" y="15" fill="#5f6b72" font-size="7" font-family="Segoe UI,Arial">sinistra</text>' +
+    '<text x="66" y="15" fill="#5f6b72" font-size="7" font-family="Segoe UI,Arial" text-anchor="end">destra</text>' +
+    '<text x="0" y="15" fill="#37474f" font-size="7" font-family="Segoe UI,Arial" text-anchor="middle">girata (no)</text>';
+  const lim = v => Math.max(-GMAX, Math.min(GMAX, v));
+  const z = el.querySelector(".zona"), p = el.querySelector(".punto");
+  z.setAttribute("x", (-par.margine * GK).toFixed(1)); z.setAttribute("width", (2 * par.margine * GK).toFixed(1));
+  z.setAttribute("visibility", zero && par.contaGiro ? "visible" : "hidden");
+  const vedi = !!(T && Date.now() - ultimoDato < 2500);
+  p.setAttribute("visibility", vedi ? "visible" : "hidden");
+  if (vedi) { p.setAttribute("cx", (lim(T.giro) * GK).toFixed(1)); p.setAttribute("fill", !zero || !par.contaGiro ? SPENTO : fuori ? OK : ATTESA); }
+  el.style.opacity = par.contaGiro ? 1 : 0.45;           // girata esclusa: la barra resta, in grigio
+}
+
+// bolla e volto morbidi: a ogni fotogramma si avvicinano all'ultimo dato
+const bersaglio = {x: 0, y: 0}, pos = {x: 0, y: 0};
+const bersaglioG = {l: 0, a: 0, g: 0}, posG = {l: 0, a: 0, g: 0};
+let ultimoFotogramma = performance.now();
+function anima(ora) {
+  const dt = Math.min(100, ora - ultimoFotogramma);
+  ultimoFotogramma = ora;
+  const f = 1 - Math.exp(-dt / 60);
+  pos.x += (bersaglio.x - pos.x) * f; pos.y += (bersaglio.y - pos.y) * f;
+  posG.l += (bersaglioG.l - posG.l) * f; posG.a += (bersaglioG.a - posG.a) * f; posG.g += (bersaglioG.g - posG.g) * f;
+  $("bolla").setAttribute("transform", `translate(${pos.x.toFixed(2)},${pos.y.toFixed(2)})`);
+  if (vista === "faccino") muoviVolto(ora);
+  else if (vista === "modello") muoviModello();
+  requestAnimationFrame(anima);
+}
+requestAnimationFrame(anima);
+
+// =====================================================================
+// VOLTO: il faccino e il ragazzo 3D seguono la testa
+// =====================================================================
+const fx = v => v.toFixed(2);
+const lim1 = v => Math.max(-1, Math.min(1, v));
+function muoviVolto(ora) {
+  const ny = lim1(posG.a / LIVMAX), ng = lim1(posG.g / 45);
+  const tilt = Math.max(-40, Math.min(40, posG.l));
+  const gradi = Math.hypot(posG.l, posG.a);
+  $("testa").setAttribute("transform", `translate(${fx(ng * 10)},${fx(ny * 12)}) rotate(${fx(tilt)})`);
+  $("lineamenti").setAttribute("transform", `translate(${fx(ng * 26)},${fx(ny * 20)})`);
+  $("pupille").setAttribute("transform", `translate(${fx(ng * 6)},${fx(ny * 7)})`);
+  const curva = Math.max(0, 18 - gradi * 1.5), sorpresa = Math.max(0, Math.min(1, (gradi - 20) / 8));
+  $("bocca").setAttribute("d", `M-32,40 Q0,${fx(40 + curva)} 32,40`);
+  $("bocca").setAttribute("opacity", fx(1 - sorpresa));
+  $("boccaO").setAttribute("opacity", fx(sorpresa));
+  $("sopracciglia").setAttribute("transform", `translate(0,${fx(-Math.min(gradi, 30) / 3)})`);
+  $("occhi").setAttribute("transform", ora % 4000 < 150 ? "translate(0,-18) scale(1,0.1) translate(0,18)" : "");
+}
+let app3d = null, caricamento3d = null, lato3d = 0, ultimaPosa = "", sguardi = [], palpebre = [];
+function caricaScript(src) {
+  return new Promise((ok, no) => {
+    const el = document.createElement("script");
+    el.src = src; el.onload = ok; el.onerror = () => no(new Error(src));
+    document.head.appendChild(el);
+  });
+}
+function avvia3d() {
+  if (caricamento3d) return;
+  $("avviso3d").textContent = "Carico il ragazzo 3D…";
+  caricamento3d = caricaScript("asset/js/three.min.js").then(() => caricaScript("asset/js/avatar3d.js")).then(() => {
+    const app = Avatar.createApp($("tela3d"));
+    app.avatar.position.y = 0.3; app.pivot.position.y = -0.3;
+    app.camera.position.set(0, 0.2, 9.3); app.camera.lookAt(0, 0.08, 0);
+    app.avatar.traverse(o => { if (o.name === "sguardo") sguardi.push(o); if (o.name === "palpebra") palpebre.push(o); });
+    app3d = app; $("avviso3d").textContent = "";
+  }).catch(e => {
+    console.log("Ragazzo 3D:", e);
+    $("avviso3d").textContent = "Il ragazzo 3D non parte su questo browser: ricarica la pagina o usa il faccino";
+    caricamento3d = null;
+  });
+}
+function muoviModello() {
+  if (!app3d) return;
+  const w = $("avatar").clientWidth;
+  if (!w) return;
+  if (w !== lato3d) { lato3d = w; app3d.resize(w, w); ultimaPosa = ""; }
+  const yaw = Math.max(-70, Math.min(70, posG.g)), pitch = Math.max(-45, Math.min(45, posG.a)), roll = Math.max(-40, Math.min(40, posG.l));
+  const chiave = yaw.toFixed(2) + "," + pitch.toFixed(2) + "," + roll.toFixed(2);
+  if (chiave === ultimaPosa) return;
+  ultimaPosa = chiave;
+  sguardi.forEach(o => o.rotation.set(pitch * 0.5 * RAD, yaw * 0.3 * RAD, 0));
+  palpebre.forEach(o => o.rotation.x = (-2 + Math.max(0, pitch) * 0.5) * RAD);
+  app3d.pivot.rotation.set(pitch * RAD, yaw * RAD, -roll * RAD, "YXZ");
+  app3d.render();
+}
+let vista = "livella";
+function sceltaVista(t) {
+  vista = t; ultimaPosa = "";
+  $("livella").toggleAttribute("hidden", t !== "livella");
+  $("faccino").toggleAttribute("hidden", t !== "faccino");
+  $("avatar").toggleAttribute("hidden", t !== "modello");
+  for (const n of ["livella", "faccino", "modello"]) $("s-" + n).classList.toggle("attivo", n === t);
+  if (t === "modello") avvia3d();
+  scriviLS("playerct-giro-vista", t);
+}
+for (const n of ["livella", "faccino", "modello"]) $("s-" + n).onclick = () => sceltaVista(n);
+sceltaVista(leggiLS("playerct-giro-vista", "livella"));
+if (location.protocol === "file:") avviso("Pagina aperta come file: aprila dal sito della webapp oppure, per le prove, con «npx serve» nella cartella e poi http://localhost:3000.");
+</script>
+</body>
+</html>

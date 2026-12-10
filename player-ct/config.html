@@ -1,0 +1,245 @@
+<html lang="it" translate="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="google" content="notranslate">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Configurazione · Player CT</title>
+  <link rel="stylesheet" href="asset/css/bootstrap.min.css">
+  <link rel="stylesheet" href="asset/css/style.css">
+  <link rel="stylesheet" href="asset/css/lfo.css">
+  <link rel="stylesheet" href="asset/fonts/bootstrap-icons/bootstrap-icons.css">
+  <link rel="icon" type="image/png" href="asset/img/logo.png">
+  <meta name="theme-color" content="#008fd3">
+</head>
+<body class="lfo">
+  <header class="app-header">
+    <div class="header-content">
+      <div class="header-actions-left">
+        <img class="logo-lega" src="asset/img/logo-lega-filo-oro.png" alt="Lega del Filo d'Oro">
+        <a class="btn-tondo" href="index.html" title="Torna al player" aria-label="Torna al player"><i class="bi bi-arrow-left"></i></a>
+      </div>
+      <h1 class="app-title">Configurazione</h1>
+      <div></div>
+    </div>
+  </header>
+  <div class="container pct-config">
+    <div class="row">
+      <div class="col-md-12">
+        <h1 class="mt-5">NOME CONFIGURAZIONE</h1>
+        <input type="hidden" id="config-index" value="-1">
+        <input id="config-name" type="text" class="form-control mb-3">
+        <div class="form-check mb-5">
+          <input class="form-check-input" type="checkbox" id="config-touch">
+          <label class="form-check-label" for="config-touch">Modalità touchscreen (avvio delle playlist toccando un'immagine)</label>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <!-- Colonna 1 -->
+      <div class="col-md-6">
+        <h2>Playlist 1</h2>
+        <label>SORGENTE</label>
+        <div class="mb-2">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="config-source" id="config-source-yt" value="youtube" checked>
+            <label class="form-check-label" for="config-source-yt">YouTube</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="config-source" id="config-source-local" value="local">
+            <label class="form-check-label" for="config-source-local">File audio locali</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="config-source" id="config-source-mixed" value="mixed">
+            <label class="form-check-label" for="config-source-mixed">Crea playlist (video + audio)</label>
+          </div>
+        </div>
+        <div id="config-yt-container">
+          <label>URL PLAYLIST YOUTUBE</label>
+          <input id="config-yturl" type="text" class="form-control">
+        </div>
+        <div id="config-local-container" style="display: none;">
+          <label for="config-local-files">AGGIUNGI FILE AUDIO</label>
+          <input id="config-local-files" type="file" accept="audio/*,.ogg,.oga,.opus" multiple class="form-control">
+          <ol id="config-local-list" class="list-group list-group-numbered mt-2"></ol>
+        </div>
+        <div id="config-mixed-container" style="display: none;"></div>
+
+        <div class="touch-image-container mt-3" style="display: none;">
+          <label for="config-image">IMMAGINE TOUCHSCREEN</label>
+          <input id="config-image" type="file" accept="image/*" class="form-control">
+          <img id="config-image-preview" class="touch-image-preview" alt="Immagine Playlist 1" style="display: none;">
+          <button id="config-image-remove" type="button" class="btn btn-sm btn-outline-secondary mt-2" style="display: none;">Rimuovi immagine</button>
+        </div>
+
+        <label class="mt-4">MODALITÀ</label>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="config-mode" value="diretta" checked>
+          <label class="form-check-label">Diretta</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="config-mode" value="random">
+          <label class="form-check-label">Random</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="config-mode" value="temp">
+          <label class="form-check-label">Temporizzata</label>
+        </div>
+
+        <div class="touch-round-container mt-3" data-col="" style="display: none;">
+          <label>PRESENTAZIONE DELLA SCELTA</label>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="config-touch-round" value="round" checked>
+            <label class="form-check-label">A fine playlist: si torna alla scelta delle playlist dopo tanti brani quanti ne ha la playlist</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="config-touch-round" value="tap">
+            <label class="form-check-label">Ogni tocco: si torna subito alla scelta delle playlist (riparte un brano diverso)</label>
+          </div>
+        </div>
+
+        <div id="config-start-container" class="mt-3">
+          <label>INDICE INIZIALE</label>
+          <input id="config-start" type="number" class="form-control">
+          <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="config-mix">
+            <label class="form-check-label">Ordine Casuale</label>
+          </div>
+        </div>
+
+        <div id="config-seconds-container" class="mt-3" style="display: none;">
+          <label>TEMPO DI STIMOLO (secondi)</label>
+          <input id="config-seconds" type="number" class="form-control" value="20" min="0" max="180">
+          <div class="form-text">Con 0 secondi la riproduzione si interrompe a fine brano.</div>
+        </div>
+
+        <div id="config-inactivity-time-container" class="mt-3" style="display: none;">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="config-enable-audio" checked>
+            <label class="form-check-label">Abilita Prompt</label>
+          </div>
+          <label class="mt-2">TEMPO DI PROMPT (secondi)</label>
+          <input id="config-inactivity-time" type="number" class="form-control" value="10" min="1">
+        </div>
+
+        <details class="mt-4 p-3 border rounded" open>
+          <summary class="mb-2">USO CON SENSORE ESTERNO</summary>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="config-external-sensor" id="config-sensor-gyro" value="giroscopio" checked>
+            <label class="form-check-label" for="config-sensor-gyro">Giroscopio</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="config-external-sensor" id="config-sensor-other" value="altro">
+            <label class="form-check-label" for="config-sensor-other">Altro (tasto o sensore esterno, senza giroscopio)</label>
+          </div>
+          <a id="config-calibrate" href="index.html" hidden></a>
+          <div id="config-motion-settings" class="small mt-3">
+            <p class="mb-1 sensore-giro"><b>Giroscopio:</b> il rinforzo parte quando l'utente esce dalla sua posizione abituale e va in pausa quando ci torna.</p>
+            <p class="mb-0 sensore-giro">Dopo aver salvato: nella pagina iniziale premi <b>Giroscopio</b> per collegare il sensore e azzerare sulla posizione abituale, poi scegli questa configurazione e premi <b>AVVIA ATTIVITÀ</b>.</p>
+            <p class="mb-0 sensore-altro" hidden><b>Altro:</b> il player si comanda con un tasto o con un sensore esterno, senza giroscopio.</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Colonna 2 -->
+      <div class="col-md-6">
+        <h2>Playlist 2</h2>
+        <label>SORGENTE</label>
+        <div class="mb-2">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="config-source2" id="config-source2-yt" value="youtube" checked>
+            <label class="form-check-label" for="config-source2-yt">YouTube</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="config-source2" id="config-source2-local" value="local">
+            <label class="form-check-label" for="config-source2-local">File audio locali</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="config-source2" id="config-source2-mixed" value="mixed">
+            <label class="form-check-label" for="config-source2-mixed">Crea playlist (video + audio)</label>
+          </div>
+        </div>
+        <div id="config-yt2-container">
+          <label>URL PLAYLIST YOUTUBE</label>
+          <input id="config-yturl2" type="text" class="form-control">
+        </div>
+        <div id="config-local2-container" style="display: none;">
+          <label for="config-local2-files">AGGIUNGI FILE AUDIO</label>
+          <input id="config-local2-files" type="file" accept="audio/*,.ogg,.oga,.opus" multiple class="form-control">
+          <ol id="config-local2-list" class="list-group list-group-numbered mt-2"></ol>
+        </div>
+        <div id="config-mixed2-container" style="display: none;"></div>
+
+        <div class="touch-image-container mt-3" style="display: none;">
+          <label for="config-image2">IMMAGINE TOUCHSCREEN</label>
+          <input id="config-image2" type="file" accept="image/*" class="form-control">
+          <img id="config-image2-preview" class="touch-image-preview" alt="Immagine Playlist 2" style="display: none;">
+          <button id="config-image2-remove" type="button" class="btn btn-sm btn-outline-secondary mt-2" style="display: none;">Rimuovi immagine</button>
+        </div>
+
+        <label class="mt-4">MODALITÀ</label>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="config-mode2" value="diretta" checked>
+          <label class="form-check-label">Diretta</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="config-mode2" value="random">
+          <label class="form-check-label">Random</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="config-mode2" value="temp">
+          <label class="form-check-label">Temporizzata</label>
+        </div>
+
+        <div class="touch-round-container mt-3" data-col="2" style="display: none;">
+          <label>PRESENTAZIONE DELLA SCELTA</label>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="config-touch-round2" value="round" checked>
+            <label class="form-check-label">A fine playlist: si torna alla scelta delle playlist dopo tanti brani quanti ne ha la playlist</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="config-touch-round2" value="tap">
+            <label class="form-check-label">Ogni tocco: si torna subito alla scelta delle playlist (riparte un brano diverso)</label>
+          </div>
+        </div>
+
+        <div id="config-start2-container" class="mt-3">
+          <label>INDICE INIZIALE</label>
+          <input id="config-start2" type="number" class="form-control">
+          <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="config-mix2">
+            <label class="form-check-label">Ordine Casuale</label>
+          </div>
+        </div>
+
+        <div id="config-seconds2-container" class="mt-3" style="display: none;">
+          <label>TEMPO DI STIMOLO (secondi)</label>
+          <input id="config-seconds2" type="number" class="form-control" value="20" min="0" max="180">
+          <div class="form-text">Con 0 secondi la riproduzione si interrompe a fine brano.</div>
+        </div>
+
+        <div id="config-inactivity-time2-container" class="mt-3" style="display: none;">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="config-enable-audio2" checked>
+            <label class="form-check-label">Abilita Prompt</label>
+          </div>
+          <label class="mt-2">TEMPO DI PROMPT (secondi)</label>
+          <input id="config-inactivity-time2" type="number" class="form-control" value="10" min="1">
+        </div>
+      </div>
+    </div>
+
+    <div class="row mt-5">
+      <div class="col text-center">
+        <a id="save-button" class="btn btn-primary">Salva</a>
+        <a href="index.html" class="btn btn-link">Torna al player</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="asset/js/bootstrap.bundle.min.js"></script>
+  <script src="asset/js/api-key.js"></script>
+  <script src="asset/js/audio-store.js"></script>
+  <script src="asset/js/config.js"></script>
+</body>
+</html>

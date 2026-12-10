@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sensore WitMotion</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--sf:#0b1020;--pn:#161d33;--bd:#2d385a;--tx:#e5e7eb;--tn:#8b93a7;--ci:#22d3ee;--ve:#34d399;--gi:#fbbf24;--ro:#f87171;--vi:#c084fc}
+*{box-sizing:border-box}
+body{margin:0;background:#05080f;color:var(--tx);font:16px/1.3 Arial,Helvetica,sans-serif}
+.schermo{max-width:1100px;margin:16px auto;background:var(--sf);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.testata{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--pn);padding:8px 16px;min-height:56px;flex-wrap:wrap}
+.testata h1{margin:0;font-size:26px}
+#stato{font-weight:700;color:var(--tn)}
+#stato.on{color:var(--ve)}
+#stato.err{color:var(--ro)}
+.comandi{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px 0}
+button{font:inherit;font-weight:700;border:0;padding:11px 18px;cursor:pointer;background:var(--bd);color:var(--tx);border-radius:8px}
+button.ci{background:var(--ci);color:var(--sf)}
+button.ro{background:var(--ro);color:var(--sf)}
+button.ve{background:var(--ve);color:var(--sf)}
+#ang-nota{text-transform:none;letter-spacing:0}
+#ang-nota.zero{color:var(--ve)}
+button:disabled{opacity:.35;cursor:default}
+.avviso{margin:12px 16px 0;padding:10px 14px;border-radius:8px;background:#3b2a0a;color:#fde68a;font-size:15px}
+.corpo{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:16px}
+@media (max-width:900px){.corpo{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.corpo{grid-template-columns:1fr}}
+.riq{background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:10px 14px}
+.riq h2{margin:0 0 6px;font-size:15px;color:var(--tn);font-weight:400;text-transform:uppercase;letter-spacing:.04em}
+.riq table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.riq td{padding:2px 0}
+.riq td:first-child{color:var(--tn);width:42%}
+.riq td b{font-size:22px}
+.riq td small{color:var(--tn);margin-left:4px}
+.grande b{font-size:30px!important}
+.largo{grid-column:1/-1}
+.due{grid-column:span 2}
+@media (max-width:600px){.due{grid-column:auto}}
+canvas{display:block;width:100%;background:#0e1417;border-radius:6px}
+.legenda{display:flex;gap:14px;font-size:13px;color:var(--tn);margin-top:4px}
+.legenda i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:4px}
+.barra{height:8px;border-radius:4px;background:var(--sf);overflow:hidden;margin-top:4px}
+.barra i{display:block;height:100%;background:var(--ve);width:0}
+#grezzi{font:12px/1.4 Menlo,monospace;color:#9aa3b8;white-space:pre;overflow:auto;max-height:140px;margin:0}
+.tenue{color:var(--tn);font-size:14px}
+#rec.va{animation:lampo 1s infinite}
+@keyframes lampo{50%{opacity:.55}}
+.impost{margin:12px 16px 0;padding:10px 14px;border-radius:8px;background:var(--pn);border:1px solid var(--bd)}
+.impost h2{margin:0 0 8px;font-size:15px;color:var(--tn);font-weight:400;text-transform:uppercase;letter-spacing:.04em}
+.impost h2 .tenue{text-transform:none;letter-spacing:0}
+.impost .riga{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.impost .riga>span{width:170px;color:var(--tn)}
+.impost button{padding:8px 14px;font-size:15px;background:var(--sf);border:1px solid var(--bd)}
+.impost button.attiva{background:var(--ve);color:var(--sf);border-color:var(--ve)}
+.impost button.ro{background:var(--ro);color:var(--sf)}
+.impost em{font-style:normal}
+#impost-msg{min-height:18px;margin-top:4px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="schermo">
+  <div class="testata">
+    <h1>Sensore WitMotion</h1>
+    <a href="giroscopio.html" style="color:var(--ci);font-weight:700;text-decoration:none" title="Giroscopio: livella, tolleranza e prove (prima premi Scollega qui)">‹ Giroscopio</a>
+    <span id="stato">Non collegato</span>
+  </div>
+
+  <div class="comandi">
+    <button class="ci" id="b-usb">Collega con USB</button>
+    <button class="ci" id="b-ble">Collega con Bluetooth</button>
+    <button id="b-stacca" disabled>Scollega</button>
+    <button id="rec" disabled>● Registra</button>
+    <button id="b-csv" disabled>Scarica registrazione (CSV)</button>
+    <button class="ve" id="b-zero" disabled>◎ Azzera</button>
+    <button id="b-zero-via" hidden>Togli azzeramento</button>
+  </div>
+  <div class="avviso" id="avviso" hidden></div>
+
+  <div class="impost" id="impost">
+    <h2>Impostazioni del sensore <span class="tenue">(restano salvate nel sensore; si possono sempre cambiare)</span></h2>
+    <div class="riga"><span>Letture al secondo</span>
+      <button data-reg="3" data-val="6">10</button><button data-reg="3" data-val="7">20</button><button data-reg="3" data-val="8">50</button>
+      <em class="tenue">Bluetooth: al massimo 50</em></div>
+    <div class="riga"><span>Montaggio</span>
+      <button data-reg="35" data-val="0">Orizzontale (in piano)</button><button data-reg="35" data-val="1">Verticale (asse Y in alto)</button></div>
+    <div class="riga"><span>Calcolo degli angoli</span>
+      <button data-reg="36" data-val="0">9 assi (con bussola)</button><button data-reg="36" data-val="1">6 assi (senza bussola)</button>
+      <em class="tenue">6 assi: il «no» non sente ferro e magneti; non parte da 0, si usa «Azzera»</em></div>
+    <div class="riga"><span>Fabbrica</span>
+      <button id="b-fabbrica">Torna alle impostazioni di fabbrica</button><button id="b-fabbrica-si" class="ro" hidden>Sì, rimetti tutto come nuovo</button><button id="b-fabbrica-no" hidden>Annulla</button></div>
+    <div class="tenue" id="impost-msg"></div>
+  </div>
+
+  <div class="corpo">
+    <div class="riq grande">
+      <h2>Angoli <span id="ang-nota">del sensore</span></h2>
+      <table>
+        <tr><td>Roll (X)</td><td><b id="a0">–</b><small>°</small></td></tr>
+        <tr><td>Pitch (Y)</td><td><b id="a1">–</b><small>°</small></td></tr>
+        <tr><td>Yaw (Z)</td><td><b id="a2">–</b><small>°</small></td></tr>
+      </table>
+    </div>
+
+    <div class="riq">
+      <h2>Posizione del sensore</h2>
+      <canvas id="cubo" width="400" height="260"></canvas>
+      <div class="tenue">Visto da davanti, dal lato sinistro del sensore e dall'alto. Giallo = davanti (X), azzurro = sopra (Z), viola = lato sinistro (Y).</div>
+    </div>
+
+    <div class="riq">
+      <h2>Accelerazione</h2>
+      <table>
+        <tr><td>X</td><td><b id="c0">–</b><small>g</small></td></tr>
+        <tr><td>Y</td><td><b id="c1">–</b><small>g</small></td></tr>
+        <tr><td>Z</td><td><b id="c2">–</b><small>g</small></td></tr>
+        <tr><td>Totale</td><td><b id="cm">–</b><small>g</small></td></tr>
+      </table>
+    </div>
+
+    <div class="riq">
+      <h2>Velocità angolare</h2>
+      <table>
+        <tr><td>X</td><td><b id="g0">–</b><small>°/s</small></td></tr>
+        <tr><td>Y</td><td><b id="g1">–</b><small>°/s</small></td></tr>
+        <tr><td>Z</td><td><b id="g2">–</b><small>°/s</small></td></tr>
+      </table>
+    </div>
+
+    <div class="riq">
+      <h2>Campo magnetico (bussola)</h2>
+      <table>
+        <tr><td>X</td><td><b id="m0">–</b></td></tr>
+        <tr><td>Y</td><td><b id="m1">–</b></td></tr>
+        <tr><td>Z</td><td><b id="m2">–</b></td></tr>
+        <tr><td>Intensità</td><td><b id="mm">–</b></td></tr>
+      </table>
+      <div class="tenue">Valori grezzi del sensore. Se l'intensità cambia molto spostandolo vicino a ferro o computer, la bussola è disturbata.</div>
+    </div>
+
+    <div class="riq">
+      <h2>Quaternioni</h2>
+      <table>
+        <tr><td>q0</td><td><b id="q0">–</b></td></tr>
+        <tr><td>q1</td><td><b id="q1">–</b></td></tr>
+        <tr><td>q2</td><td><b id="q2">–</b></td></tr>
+        <tr><td>q3</td><td><b id="q3">–</b></td></tr>
+      </table>
+    </div>
+
+    <div class="riq">
+      <h2>Batteria</h2>
+      <table>
+        <tr><td>Tensione</td><td><b id="bv">–</b><small>V</small></td></tr>
+        <tr><td>Carica (circa)</td><td><b id="bp">–</b><small>%</small></td></tr>
+      </table>
+      <div class="barra"><i id="bb"></i></div>
+    </div>
+
+    <div class="riq">
+      <h2>Sensore</h2>
+      <table>
+        <tr><td>Temperatura</td><td><b id="te">–</b><small>°C</small></td></tr>
+        <tr><td>Versione</td><td><b id="ve">–</b></td></tr>
+        <tr><td>Letture/s</td><td><b id="hz">–</b></td></tr>
+        <tr><td>Pacchetti</td><td><b id="np">0</b></td></tr>
+      </table>
+    </div>
+
+    <div class="riq">
+      <h2>Registrazione</h2>
+      <table>
+        <tr><td>Righe</td><td><b id="rr">0</b></td></tr>
+        <tr><td>Durata</td><td><b id="rd">0</b><small>s</small></td></tr>
+      </table>
+      <div class="tenue">Ogni lettura diventa una riga (ora, angoli, accelerazione, velocità angolare, bussola, quaternioni, temperatura, batteria; dopo «Azzera» anche gli angoli azzerati).</div>
+    </div>
+
+    <div class="riq largo">
+      <h2>Angoli negli ultimi 10 secondi</h2>
+      <canvas id="gr-ang" width="1000" height="180"></canvas>
+      <div class="legenda"><span><i style="background:var(--ro)"></i>Roll (X)</span><span><i style="background:var(--ve)"></i>Pitch (Y)</span><span><i style="background:var(--ci)"></i>Yaw (Z)</span><span>scala ±180°</span></div>
+    </div>
+    <div class="riq due">
+      <h2>Accelerazione</h2>
+      <canvas id="gr-acc" width="700" height="140"></canvas>
+      <div class="legenda"><span><i style="background:var(--ro)"></i>X</span><span><i style="background:var(--ve)"></i>Y</span><span><i style="background:var(--ci)"></i>Z</span><span>scala ±2 g</span></div>
+    </div>
+    <div class="riq">
+      <h2>Velocità angolare</h2>
+      <canvas id="gr-gyr" width="400" height="140"></canvas>
+      <div class="legenda"><span><i style="background:var(--ro)"></i>X</span><span><i style="background:var(--ve)"></i>Y</span><span><i style="background:var(--ci)"></i>Z</span><span>±250°/s</span></div>
+    </div>
+
+    <div class="riq largo">
+      <h2>Ultimi pacchetti ricevuti (grezzi)</h2>
+      <pre id="grezzi"></pre>
+    </div>
+  </div>
+</div>
+
+<script src="asset/js/wit.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const SERV_BLE = ["0000ffe5-0000-1000-8000-00805f9a34fb", "0000ffe0-0000-1000-8000-00805f9a34fb"];
+const CAR_NOTIFICA = "0000ffe4-0000-1000-8000-00805f9a34fb";
+const CAR_SCRIVI = "0000ffe9-0000-1000-8000-00805f9a34fb";
+
+// ---------- stato ----------
+const ora = {acc: null, gyro: null, ang: null, rel: null, mag: null, quat: null, temp: null, volt: null, perc: null, vers: null};
+let collegamento = null;       // {tipo, scrivi(bytes), chiudi()}
+let pacchetti = 0, contaSecondo = 0;
+const storia = [];             // {t, ang, acc, gyro} ultimi 10 s
+let registrazione = null;      // {t0, righe: []}
+const grezzi = [];
+
+function stato(testo, classe) { const s = $("stato"); s.textContent = testo; s.className = classe || ""; }
+function avviso(testo) { const a = $("avviso"); a.textContent = testo || ""; a.hidden = !testo; }
+function f(x, n) { return x == null ? "–" : x.toFixed(n); }
+
+// ---------- dati in arrivo ----------
+const lettore = wit.creaLettore(d => {
+  switch (d.tipo) {
+    case "moto": ora.acc = d.acc; ora.gyro = d.gyro; ora.ang = d.ang; nuovaLettura(); break;
+    case "acc11": ora.acc = d.acc; break;
+    case "gyro11": ora.gyro = d.gyro; break;
+    case "ang11": ora.ang = d.ang; nuovaLettura(); break;
+    case "mag": ora.mag = d.mag; break;
+    case "quat": ora.quat = d.quat; break;
+    case "temp": ora.temp = d.temp; break;
+    case "batt": ora.volt = d.volt; ora.perc = d.perc; break;
+    case "vers": ora.vers = d.vers; break;
+    case "reg": if (d.reg in impost) { impost[d.reg] = d.valori[0]; aggiornaImpost(); } break;
+  }
+});
+
+// ---------- azzeramento (solo nella pagina: nel sensore non si scrive niente) ----------
+// «Azzera» memorizza la posizione di quel momento come «dritto». Gli angoli sono poi misurati in una
+// terna con la verticale VERA (gravità) e la direzione orizzontale del sensore alla partenza: così il
+// sensore può essere montato storto o capovolto, e girare la testa non si legge come inclinazione.
+// Testa = sensore · M, con M = R0ᵀ·F0 fisso (F0 = solo la direzione orizzontale di partenza);
+// angoli = F0ᵀ · R · R0ᵀ · F0, in angoli Z-Y-X.
+const RAD = Math.PI / 180;
+let zero = null;               // {A: F0ᵀ, B: R0ᵀ·F0}
+function matrice(ang) {        // angoli Z-Y-X del sensore -> R = Rz(yaw) Ry(pitch) Rx(roll)
+  const [r, p, y] = ang.map(a => a * RAD);
+  const cr = Math.cos(r), sr = Math.sin(r), cp = Math.cos(p), sp = Math.sin(p), cy = Math.cos(y), sy = Math.sin(y);
+  return [[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+          [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+          [-sp, cp * sr, cp * cr]];
+}
+const per = (A, B) => [0, 1, 2].map(i => [0, 1, 2].map(j => A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j]));
+const trasposta = A => [0, 1, 2].map(i => [0, 1, 2].map(j => A[j][i]));
+function relativi(z, R) {
+  const M = per(per(z.A, R), z.B);
+  return [Math.atan2(M[2][1], M[2][2]) / RAD,
+          Math.asin(Math.max(-1, Math.min(1, -M[2][0]))) / RAD,
+          Math.atan2(M[1][0], M[0][0]) / RAD];
+}
+function azzera() {
+  if (!ora.ang) return;
+  const R0 = matrice(ora.ang);
+  // direzione orizzontale: quella dell'asse X del sensore; se X è quasi verticale, quella dell'asse Y (meno 90°)
+  const dir = Math.abs(R0[2][0]) < 0.9 ? Math.atan2(R0[1][0], R0[0][0]) : Math.atan2(R0[1][1], R0[0][1]) - Math.PI / 2;
+  const F0 = matrice([0, 0, dir / RAD]);
+  zero = {A: trasposta(F0), B: per(trasposta(R0), F0)};
+  ora.rel = [0, 0, 0];
+  aggiornaZero();
+}
+function togliZero() { zero = null; ora.rel = null; aggiornaZero(); }
+function aggiornaZero() {
+  $("b-zero-via").hidden = !zero;
+  $("b-zero").textContent = zero ? "◎ Azzera di nuovo" : "◎ Azzera";
+  $("ang-nota").textContent = zero ? "rispetto alla posizione azzerata" : "del sensore";
+  $("ang-nota").className = zero ? "zero" : "";
+  storia.length = 0;           // il grafico riparte, per non mescolare angoli diversi
+}
+
+function nuovaLettura() {
+  pacchetti++; contaSecondo++;
+  const t = performance.now();
+  ora.rel = zero ? relativi(zero, matrice(ora.ang)) : null;
+  storia.push({t, ang: ora.rel || ora.ang, acc: ora.acc, gyro: ora.gyro});
+  while (storia.length && t - storia[0].t > 10000) storia.shift();
+  if (registrazione) {
+    const q = ora.quat || [], m = ora.mag || [];
+    registrazione.righe.push([
+      new Date().toISOString(), ((t - registrazione.t0) / 1000).toFixed(3),
+      ...ora.ang.map(x => x.toFixed(3)), ...(ora.acc || []).map(x => x.toFixed(4)),
+      ...(ora.gyro || []).map(x => x.toFixed(2)), m[0] ?? "", m[1] ?? "", m[2] ?? "",
+      ...[0, 1, 2, 3].map(k => q[k] == null ? "" : q[k].toFixed(5)),
+      ora.temp ?? "", ora.volt ?? "",
+      ...[0, 1, 2].map(k => ora.rel ? ora.rel[k].toFixed(3) : "")
+    ].join(";"));
+  }
+}
+
+function ricevi(bytes) {
+  lettore.aggiungi(bytes);
+  grezzi.push(Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(" "));
+  if (grezzi.length > 12) grezzi.shift();
+}
+
+// ---------- letture dei registri (solo lettura, non cambiano il sensore) ----------
+let giro = 0, timerRegistri = null, inPausa = false;
+const leggi = reg => collegamento && collegamento.scrivi(wit.comandoLeggi(reg)).catch(() => {});
+function avviaRegistri() {
+  leggi(wit.REG.VERS);
+  setTimeout(() => leggi(wit.REG.BATT), 150);
+  setTimeout(() => leggi(wit.REG.TEMP), 300);
+  setTimeout(leggiImpost, 450);
+  timerRegistri = setInterval(() => {
+    if (inPausa) return;
+    giro++;
+    if (giro % 25 === 0) leggi(wit.REG.BATT);
+    else if (giro % 25 === 12) leggi(wit.REG.TEMP);
+    else leggi(giro % 2 ? wit.REG.MAG : wit.REG.QUAT);
+  }, 200);
+}
+
+// ---------- impostazioni del sensore (queste SCRIVONO nel sensore) ----------
+// Registri: 0x03 letture al secondo (6=10, 7=20, 8=50), 0x23 montaggio (0 piano, 1 verticale),
+// 0x24 calcolo (0 = 9 assi, 1 = 6 assi). Sequenza: sblocco, scrittura, salvataggio.
+const impost = {3: null, 35: null, 36: null};
+const aspetta = ms => new Promise(r => setTimeout(r, ms));
+function leggiImpost() { leggi(0x03); setTimeout(() => leggi(0x23), 150); setTimeout(() => leggi(0x24), 300); }
+function aggiornaImpost() {
+  document.querySelectorAll("#impost button[data-reg]").forEach(b => {
+    b.classList.toggle("attiva", impost[b.dataset.reg] === +b.dataset.val);
+  });
+}
+function bottoniImpost(acceso) {
+  document.querySelectorAll("#impost button").forEach(b => b.disabled = !acceso);
+}
+async function comandi(lista, messaggio) {
+  if (!collegamento) return;
+  inPausa = true; bottoniImpost(false);
+  $("impost-msg").textContent = messaggio + "…";
+  try {
+    for (const c of lista) { await collegamento.scrivi(new Uint8Array(c)); await aspetta(200); }
+    await aspetta(300);
+    leggiImpost(); await aspetta(600);
+    $("impost-msg").textContent = messaggio + ": fatto.";
+  } catch (e) {
+    $("impost-msg").textContent = messaggio + ": non riuscito (" + e.message + ").";
+  }
+  inPausa = false; bottoniImpost(!!collegamento);
+}
+const SBLOCCA = [0xff, 0xaa, 0x69, 0x88, 0xb5], SALVA = [0xff, 0xaa, 0x00, 0x00, 0x00];
+function imposta(reg, val, testo) {
+  return comandi([SBLOCCA, [0xff, 0xaa, reg, val & 0xff, val >> 8], SALVA], testo);
+}
+document.querySelectorAll("#impost button[data-reg]").forEach(b => {
+  b.onclick = () => imposta(+b.dataset.reg, +b.dataset.val, "Imposto " + b.closest(".riga").firstElementChild.textContent.toLowerCase() + ": " + b.textContent);
+});
+$("b-fabbrica").onclick = () => { $("b-fabbrica").hidden = true; $("b-fabbrica-si").hidden = $("b-fabbrica-no").hidden = false; };
+$("b-fabbrica-no").onclick = () => { $("b-fabbrica").hidden = false; $("b-fabbrica-si").hidden = $("b-fabbrica-no").hidden = true; };
+$("b-fabbrica-si").onclick = async () => {
+  $("b-fabbrica-no").onclick();
+  await comandi([SBLOCCA, [0xff, 0xaa, 0x00, 0x01, 0x00]], "Impostazioni di fabbrica");
+};
+
+// ---------- USB (Web Serial) ----------
+async function collegaUSB() {
+  if (!("serial" in navigator)) { avviso("Questo browser non può usare la USB: apri la pagina con Chrome o Edge sul computer."); return; }
+  let porta;
+  try { porta = await navigator.serial.requestPort({filters: [{usbVendorId: 0x1a86}, {usbVendorId: 0x10c4}]}); }
+  catch (e) { return; }  // finestra chiusa senza scegliere
+  try { await porta.open({baudRate: 115200}); }
+  catch (e) { avviso("Non riesco ad aprire la porta: forse la usa un altro programma (Thonny, un'altra pagina). " + e.message); return; }
+  const lettoreUSB = porta.readable.getReader();
+  let vivo = true;
+  collegamento = {
+    tipo: "USB",
+    async scrivi(b) { const w = porta.writable.getWriter(); try { await w.write(b); } finally { w.releaseLock(); } },
+    async chiudi() { vivo = false; try { await lettoreUSB.cancel(); } catch (e) {} lettoreUSB.releaseLock(); try { await porta.close(); } catch (e) {} }
+  };
+  inizia("Collegato con USB");
+  (async () => {
+    try {
+      while (vivo) { const {value, done} = await lettoreUSB.read(); if (done) break; if (value) ricevi(value); }
+    } catch (e) { if (vivo) { avviso("USB interrotta: " + e.message); } }
+    if (vivo) fine();
+  })();
+}
+
+// ---------- Bluetooth (Web Bluetooth) ----------
+async function collegaBLE() {
+  if (!navigator.bluetooth) { avviso("Questo browser non può usare il Bluetooth: apri la pagina con Chrome o Edge (su iPad e iPhone non è possibile)."); return; }
+  let dispositivo;
+  try {
+    dispositivo = await navigator.bluetooth.requestDevice({
+      filters: [{namePrefix: "WT"}, {services: [SERV_BLE[0]]}],
+      optionalServices: SERV_BLE
+    });
+  } catch (e) { if (e.name !== "NotFoundError") avviso("Bluetooth: " + e.message); return; }
+  stato("Collegamento a " + (dispositivo.name || "sensore") + "…");
+  try {
+    const server = await dispositivo.gatt.connect();
+    let notifica = null, scrivi = null;
+    for (const s of await server.getPrimaryServices()) {
+      for (const c of await s.getCharacteristics()) {
+        if (c.uuid === CAR_NOTIFICA) notifica = c;
+        if (c.uuid === CAR_SCRIVI) scrivi = c;
+      }
+    }
+    if (!notifica) throw new Error("il sensore non ha la caratteristica dei dati (ffe4)");
+    notifica.addEventListener("characteristicvaluechanged", ev => {
+      const v = ev.target.value; ricevi(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    });
+    await notifica.startNotifications();
+    dispositivo.addEventListener("gattserverdisconnected", () => { if (collegamento && collegamento.tipo === "Bluetooth") { avviso("Il sensore si è scollegato (spento, scarico o troppo lontano)."); fine(); } });
+    collegamento = {
+      tipo: "Bluetooth",
+      async scrivi(b) {
+        if (!scrivi) return;
+        if (scrivi.properties.writeWithoutResponse) await scrivi.writeValueWithoutResponse(b);
+        else await scrivi.writeValueWithResponse(b);
+      },
+      async chiudi() { const c = collegamento; collegamento = null; try { dispositivo.gatt.disconnect(); } catch (e) {} collegamento = c; }
+    };
+    inizia("Collegato con Bluetooth: " + (dispositivo.name || "sensore"));
+  } catch (e) {
+    try { dispositivo.gatt.disconnect(); } catch (_) {}
+    stato("Non collegato", "err");
+    avviso("Bluetooth: " + e.message + ". Se il sensore è già collegato a un altro apparecchio (telefono, app WitMotion), spegnilo e riaccendilo.");
+  }
+}
+
+// ---------- inizio e fine ----------
+function inizia(testo) {
+  avviso(""); stato(testo, "on");
+  $("b-usb").disabled = $("b-ble").disabled = true;
+  $("b-stacca").disabled = $("rec").disabled = false;
+  bottoniImpost(true);
+  avviaRegistri();
+}
+function fine() {
+  clearInterval(timerRegistri); timerRegistri = null;
+  collegamento = null;
+  stato("Non collegato");
+  $("b-usb").disabled = $("b-ble").disabled = false;
+  $("b-stacca").disabled = true;
+  bottoniImpost(false);
+  for (const k in impost) impost[k] = null;
+  aggiornaImpost();
+  if (registrazione) fermaRegistrazione();
+  $("rec").disabled = true;
+  togliZero();                 // dopo un nuovo collegamento si azzera di nuovo
+}
+async function stacca() { const c = collegamento; if (!c) return; clearInterval(timerRegistri); await c.chiudi(); fine(); }
+
+// ---------- registrazione ----------
+let ultimaRegistrazione = null;
+function avviaRegistrazione() {
+  registrazione = {t0: performance.now(), righe: []};
+  $("rec").textContent = "■ Ferma"; $("rec").classList.add("va", "ro");
+  $("b-csv").disabled = true;
+}
+function fermaRegistrazione() {
+  ultimaRegistrazione = registrazione; registrazione = null;
+  $("rec").textContent = "● Registra"; $("rec").classList.remove("va", "ro");
+  $("b-csv").disabled = !ultimaRegistrazione.righe.length;
+}
+function scaricaCSV() {
+  const r = ultimaRegistrazione; if (!r) return;
+  const testa = "ora;secondi;roll;pitch;yaw;acc_x_g;acc_y_g;acc_z_g;gyro_x;gyro_y;gyro_z;mag_x;mag_y;mag_z;q0;q1;q2;q3;temperatura;batteria_V;roll_azz;pitch_azz;yaw_azz";
+  const blob = new Blob([testa + "\n" + r.righe.join("\n") + "\n"], {type: "text/csv"});
+  const a = document.createElement("a");
+  const d = new Date();
+  const due = n => String(n).padStart(2, "0");   // ora italiana nel nome del file
+  a.download = "witmotion-" + d.getFullYear() + "-" + due(d.getMonth() + 1) + "-" + due(d.getDate()) + "_" + due(d.getHours()) + "-" + due(d.getMinutes()) + "-" + due(d.getSeconds()) + ".csv";
+  a.href = URL.createObjectURL(blob); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------- disegno ----------
+function scrivi3(pre, v, n) { for (let k = 0; k < 3; k++) $(pre + k).textContent = v ? f(v[k], n) : "–"; }
+
+function grafico(id, campo, scala) {
+  const cv = $(id), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = "#2d385a"; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  if (storia.length < 2) return;
+  const t1 = storia[storia.length - 1].t, colori = ["#f87171", "#34d399", "#22d3ee"];
+  for (let k = 0; k < 3; k++) {
+    g.strokeStyle = colori[k]; g.lineWidth = 2; g.beginPath();
+    let prima = true, yPrec = null;
+    for (const p of storia) {
+      const v = p[campo]; if (!v) continue;
+      const x = W - (t1 - p.t) / 10000 * W;
+      const y = H / 2 - Math.max(-1, Math.min(1, v[k] / scala)) * (H / 2 - 4);
+      // gli angoli che passano da +180 a -180 non vanno uniti con una riga verticale
+      if (prima || (campo === "ang" && Math.abs(y - yPrec) > H * 0.6)) g.moveTo(x, y); else g.lineTo(x, y);
+      prima = false; yPrec = y;
+    }
+    g.stroke();
+  }
+}
+
+// Scatola del sensore (X avanti, Y sinistra, Z su), ruotata con gli angoli Z-Y-X del sensore.
+function cubo() {
+  const cv = $("cubo"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  if (!ora.ang) return;
+  const rad = Math.PI / 180, [r, p, y] = ora.ang.map(a => a * rad);
+  const cr = Math.cos(r), sr = Math.sin(r), cp = Math.cos(p), sp = Math.sin(p), cy = Math.cos(y), sy = Math.sin(y);
+  // R = Rz(yaw) * Ry(pitch) * Rx(roll). Lo yaw è tolto dalla vista: si guarda sempre da dietro al sensore.
+  const R = [
+    [cp, sp * sr, sp * cr],
+    [0, cr, -sr],
+    [-sp, cp * sr, cp * cr]
+  ];
+  const L = 51 / 2, Lw = 36 / 2, Hh = 15 / 2;
+  const vert = [];
+  for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) {
+    const v = [a * L, b * Lw, c * Hh];
+    vert.push([0, 1, 2].map(i => R[i][0] * v[0] + R[i][1] * v[1] + R[i][2] * v[2]));
+  }
+  // vista: da davanti, dal lato sinistro del sensore (40°) e dall'alto (25°)
+  const az = 40 * rad, el = 25 * rad, sc = 3.4;
+  const cam = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+  const fw = cam.map(x => -x);                                   // direzione in cui guarda
+  let dx = [fw[1], -fw[0], 0]; const nd = Math.hypot(...dx); dx = dx.map(x => x / nd); // fw × Z
+  const su = [dx[1] * fw[2] - dx[2] * fw[1], dx[2] * fw[0] - dx[0] * fw[2], dx[0] * fw[1] - dx[1] * fw[0]];
+  const pt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const proj = w => ({x: W / 2 + pt(w, dx) * sc, y: H / 2 - pt(w, su) * sc, z: pt(w, fw)});
+  const P = vert.map(proj);
+  const idx = (a, b, c) => ((a > 0) << 2) | ((b > 0) << 1) | (c > 0);
+  const facce = [
+    {v: [idx(1,-1,-1), idx(1,1,-1), idx(1,1,1), idx(1,-1,1)], col: "#fbbf24", n: [1,0,0], et: "X"},
+    {v: [idx(-1,-1,-1), idx(-1,1,-1), idx(-1,1,1), idx(-1,-1,1)], col: "#3a4466", n: [-1,0,0]},
+    {v: [idx(-1,1,-1), idx(1,1,-1), idx(1,1,1), idx(-1,1,1)], col: "#c084fc", n: [0,1,0], et: "Y"},
+    {v: [idx(-1,-1,-1), idx(1,-1,-1), idx(1,-1,1), idx(-1,-1,1)], col: "#4b5680", n: [0,-1,0]},
+    {v: [idx(-1,-1,1), idx(1,-1,1), idx(1,1,1), idx(-1,1,1)], col: "#22d3ee", n: [0,0,1], et: "Z"},
+    {v: [idx(-1,-1,-1), idx(1,-1,-1), idx(1,1,-1), idx(-1,1,-1)], col: "#2d385a", n: [0,0,-1]},
+  ];
+  facce.forEach(fc => fc.z = fc.v.reduce((s, i) => s + P[i].z, 0) / 4);
+  facce.sort((a, b) => b.z - a.z);   // prima le più lontane
+  for (const fc of facce) {
+    g.beginPath(); fc.v.forEach((i, k) => k ? g.lineTo(P[i].x, P[i].y) : g.moveTo(P[i].x, P[i].y)); g.closePath();
+    g.fillStyle = fc.col; g.globalAlpha = .92; g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = "#05080f"; g.lineWidth = 2; g.stroke();
+  }
+}
+
+let ultimoHz = performance.now();
+function disegna() {
+  const t = performance.now();
+  if (t - ultimoHz >= 1000) { $("hz").textContent = Math.round(contaSecondo * 1000 / (t - ultimoHz)); contaSecondo = 0; ultimoHz = t; }
+  scrivi3("a", ora.rel || ora.ang, 1);
+  $("b-zero").disabled = !ora.ang; scrivi3("c", ora.acc, 3); scrivi3("g", ora.gyro, 1);
+  $("cm").textContent = ora.acc ? Math.hypot(...ora.acc).toFixed(3) : "–";
+  for (let k = 0; k < 3; k++) $("m" + k).textContent = ora.mag ? ora.mag[k] : "–";
+  $("mm").textContent = ora.mag ? Math.round(Math.hypot(...ora.mag)) : "–";
+  for (let k = 0; k < 4; k++) $("q" + k).textContent = ora.quat ? ora.quat[k].toFixed(4) : "–";
+  $("bv").textContent = f(ora.volt, 2); $("bp").textContent = ora.perc ?? "–";
+  $("bb").style.width = (ora.perc || 0) + "%";
+  $("bb").style.background = ora.perc == null ? "" : ora.perc < 20 ? "var(--ro)" : ora.perc < 40 ? "var(--gi)" : "var(--ve)";
+  $("te").textContent = f(ora.temp, 1); $("ve").textContent = ora.vers ?? "–";
+  $("np").textContent = pacchetti;
+  if (registrazione) { $("rr").textContent = registrazione.righe.length; $("rd").textContent = ((t - registrazione.t0) / 1000).toFixed(0); }
+  else if (ultimaRegistrazione) { $("rr").textContent = ultimaRegistrazione.righe.length; }
+  grafico("gr-ang", "ang", 180); grafico("gr-acc", "acc", 2); grafico("gr-gyr", "gyro", 250);
+  cubo();
+  $("grezzi").textContent = grezzi.join("\n");
+  requestAnimationFrame(disegna);
+}
+
+$("b-usb").onclick = collegaUSB;
+$("b-ble").onclick = collegaBLE;
+$("b-stacca").onclick = stacca;
+$("rec").onclick = () => registrazione ? fermaRegistrazione() : avviaRegistrazione();
+$("b-csv").onclick = scaricaCSV;
+$("b-zero").onclick = azzera;
+$("b-zero-via").onclick = togliZero;
+if (!("serial" in navigator) && !navigator.bluetooth) avviso("Per collegarsi al sensore serve Chrome o Edge su computer (o Chrome su Android).");
+bottoniImpost(false);
+requestAnimationFrame(disegna);
+
+// Per le prove senza sensore: apri la pagina con ?prova=1 e i dati arrivano da wit_prova.bin, se c'è.
+if (new URLSearchParams(location.search).get("prova")) {
+  fetch("wit_prova.bin").then(r => r.arrayBuffer()).then(b => {
+    const d = new Uint8Array(b); let i = 0;
+    stato("Prova con dati registrati", "on");
+    $("rec").disabled = false;
+    setInterval(() => { ricevi(d.subarray(i, i + 20)); i = (i + 20) % (d.length - d.length % 20); }, 50);
+  }).catch(() => avviso("Prova: manca wit_prova.bin"));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+@import url('https://fonts.googleapis.com/css?family=Press+Start+2P&display=swap');
+
+/* LAYOUT */
+body { font-family: sans-serif; color: #008fd3; background-color: #ffffff; }
+header { position: relative; height: 35vh; border-bottom: 7px solid #008fd3; }
+
+/* ELEMENTS STYLE */
+h1 {font-size: 2rem;}
+input.weight{border-color: whitesmoke;}
+a{color:#008fd3; text-decoration: none;}
+a[selected]{color:red;}
+.crud-btn {width: 15px; height: 15px;}
+.close-div { position: fixed; top: 0; right: 0; z-index: 2147483647; }
+.close-div button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #17445a; font-size: 24px; font-weight: bold; line-height: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; }
+.close-div button:focus-visible { outline: 3px solid #008fd3; outline-offset: 2px; }
+.motion-control { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 48px 0 12px; padding: 14px; border: 1px solid #008fd3; border-radius: 8px; background: #fff; color: #17445a; }
+.motion-control p { margin: 4px 0 0; font-size: .9rem; }
+.motion-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.motion-actions button { white-space: nowrap; }
+.videoWrapper { position: relative; padding-bottom: 56.25%; padding-top: 25px; height: 0; }
+.videoWrapper iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.videoWrapper .local-player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: #fff; }
+.local-player-title { height: 100%; display: flex; align-items: center; justify-content: center; padding: 1rem; font-size: 2rem; text-align: center; word-break: break-word; }
+
+/* MODALITÀ TOUCHSCREEN */
+.touch-layer, .touch-chooser { position: absolute; top: 0; left: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch-layer { z-index: 2; }
+.touch-chooser { z-index: 3; gap: 20%; padding: 2%; background: #fff; }
+.touch-tile { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #008fd3; font-size: 2rem; cursor: pointer; }
+.touch-tile img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.touch-image-preview { display: block; max-width: 200px; max-height: 200px; margin-top: 8px; border: 1px solid #ccc; border-radius: 6px; }
+
+/* ============================================================
+   SCHERMATA BIANCA PAUSA TEMP
+   ============================================================ */
+
+#div-video {
+    position: relative;
+    isolation: isolate;
+}
+
+#temp-pause-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9999;
+
+    background: #ffffff;
+
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    cursor: pointer;
+    user-select: none;
+}
+
+.temp-pause-circle {
+    width: 300px;
+    height: 300px;
+
+    background: red;
+    border-radius: 50%;
+
+    margin-bottom: 30px;
+}
+
+.temp-pause-text {
+    color: #000000;
+
+    font-family: 'Press Start 2P', sans-serif;
+
+    font-size: 28px;
+    font-weight: bold;
+
+    text-align: center;
+
+    padding: 20px;
+}
+
+@media (max-width: 768px) {
+    .motion-control { align-items: stretch; flex-direction: column; margin-top: 48px; }
+    .motion-actions { flex-direction: column; }
+
+    .temp-pause-circle {
+        width: 90px;
+        height: 90px;
+        margin-bottom: 20px;
+    }
+
+    .temp-pause-text {
+        font-size: 18px;
+        padding: 15px;
+    }
+}
+
+/* PLAYLIST PERSONALIZZATA (config.html) e relativo player */
+.videoWrapper .mixed-player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: #fff; }
+.mixed-player .mixed-yt { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.mixed-player .mixed-video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.mixed-preview-video { width: 100%; max-height: 360px; background: #000; }
+.mixed-builder { padding: 12px; border: 1px solid #cfe6f3; border-radius: 10px; background: #f6fbfe; color: #17445a; }
+.mixed-label { display: block; margin-bottom: 4px; font-size: .85rem; font-weight: 600; }
+.mixed-msg { min-height: 1.2em; }
+.mixed-empty { margin: 14px 0; padding: 18px; border: 2px dashed #b5d8ea; border-radius: 10px; text-align: center; color: #5b8499; }
+.mixed-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.mixed-item { padding: 10px; border: 1px solid #cfe6f3; border-radius: 10px; background: #fff; }
+.mixed-item-head { display: flex; align-items: center; gap: 10px; }
+.mixed-num { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #008fd3; color: #fff; font-size: .85rem; font-weight: 700; }
+.mixed-thumb { flex: 0 0 auto; width: 80px; height: 45px; border-radius: 6px; object-fit: cover; background: #e8f3f9; }
+.mixed-thumb-audio { display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+.mixed-info { flex: 1 1 auto; min-width: 0; }
+.mixed-title { font-size: .95rem; font-weight: 600; line-height: 1.25; }
+.mixed-actions { flex: 0 0 auto; display: flex; gap: 4px; }
+.mixed-times { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.mixed-time { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; font-weight: 600; }
+.mixed-time input { width: 130px; }
+.mixed-preview-btn { margin-left: auto; }
+.mixed-note { min-height: 0; margin-top: 4px; font-size: .8rem; }
+.mixed-preview { margin-top: 8px; }
+.mixed-preview-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #000; }
+.mixed-preview-audio { width: 100%; }
+.mixed-preview-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+@media (max-width: 576px) {
+    .mixed-thumb { width: 64px; height: 36px; }
+    .mixed-time input { width: 110px; }
+}
+.mixed-results { margin-top: 10px; padding: 8px; border: 1px solid #cfe6f3; border-radius: 10px; background: #fff; max-height: 420px; overflow-y: auto; }
+.mixed-results-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: .85rem; font-weight: 600; }
+.mixed-result { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #eef5f9; }
+.mixed-dur { font-size: .78rem; color: #5b8499; font-weight: 500; margin-left: 6px; }
+.mixed-info > .mixed-dur:first-child { margin-left: 0; }
+
+/* GIROSCOPIO (giroscopio-ponte.js): preparazione a tutto schermo e spia durante l'attività */
+#giro-schermo { position: fixed; inset: 0; z-index: 2000; background: #00598a; }
+#giro-schermo iframe { width: 100%; height: 100%; border: 0; display: block; }
+#giro-spia { position: fixed; top: 8px; left: 8px; z-index: 2147483646; padding: 6px 12px; border-radius: 16px; font: 600 14px 'Segoe UI', Tahoma, sans-serif; color: #fff; background: #607d8b; opacity: .85; pointer-events: none; }
+#giro-spia::before { content: "●"; margin-right: 6px; }
+#giro-spia.fuori { background: #2e9d57; }
+#giro-spia.dentro { background: #e08a00; }
+#giro-spia.errore { background: #d32f2f; }
+/* scritta di attesa sul player (giroscopio-ponte.js) */
+#giro-attesa { position: fixed; inset: 0; z-index: 2147483645; display: flex; align-items: center; justify-content: center; pointer-events: none; padding: 1rem; }
+#giro-attesa[hidden] { display: none; }
+.giro-attesa-box { max-width: 560px; text-align: center; background: rgba(255, 255, 255, .94); border-radius: 20px; padding: 2rem 2.5rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); border-top: 8px solid #e08a00; font-family: 'Segoe UI', Tahoma, sans-serif; color: #263238; }
+.giro-attesa-icona { font-size: 3rem; line-height: 1; color: #e08a00; }
+.giro-attesa-titolo { font-size: 2rem; font-weight: 700; margin: .5rem 0; color: #b36b00; }
+.giro-attesa-testo { font-size: 1.15rem; line-height: 1.45; }
+#giro-attesa.errore .giro-attesa-box { border-top-color: #d32f2f; }
+#giro-attesa.errore .giro-attesa-icona, #giro-attesa.errore .giro-attesa-titolo { color: #d32f2f; }
+/* bussola piccola durante l'attività (giroscopio-ponte.js) */
+#giro-bussola { position: fixed; top: 46px; left: 8px; z-index: 2147483646; width: 170px; padding: 8px; border-radius: 16px; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(0, 0, 0, .2); border: 3px solid #e08a00; pointer-events: none; font-family: 'Segoe UI', Tahoma, sans-serif; }
+#giro-bussola.fuori { border-color: #2e9d57; }
+#giro-bussola[hidden] { display: none; }
+#giro-bussola svg { display: block; width: 100%; height: auto; }
+#giro-bussola .giro-b-giro { margin-top: 4px; }
+.giro-b-testo { text-align: center; font-size: 12px; font-weight: 600; color: #37474f; margin-top: 2px; }

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it" translate="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="google" content="notranslate">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <link rel="manifest" href="manifest.json">
+    <!-- Installazione sul dispositivo: barra in basso (asset/js/installa.js, uguale in tutte le app della raccolta) -->
+    <script src="asset/js/installa.js?v=2.1" data-nome="Player CT" data-colore="#008fd3" data-icona="asset/img/logo-655.png"></script>
+    <title>Player CT</title>
+    <meta name="theme-color" content="#008fd3">
+    <link href="asset/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="asset/css/style.css" />
+    <link rel="stylesheet" href="asset/css/lfo.css" />
+    <link rel="stylesheet" href="asset/fonts/bootstrap-icons/bootstrap-icons.css" />
+    <link rel="icon" type="image/png" href="asset/img/logo.png">
+    <audio id="reminder-audio" src="prompt.mp3" preload="auto"></audio>
+  </head>
+  <body class="lfo">
+    <div id="div-configs">
+      <header class="app-header">
+        <div class="header-content">
+          <div class="header-actions-left">
+            <img class="logo-lega" src="asset/img/logo-lega-filo-oro.png" alt="Lega del Filo d'Oro">
+          </div>
+          <h1 class="app-title">Player CT</h1>
+          <div class="header-actions-right">
+            <a class="btn-secondario" href="#" id="btn-giroscopio" title="Collega il sensore, azzera e prova la tolleranza"><i class="bi bi-compass"></i> Giroscopio</a>
+          </div>
+        </div>
+      </header>
+      <main class="app-main pct-home">
+        <div class="panel">
+          <h2><i class="bi bi-collection-play"></i> Configurazioni</h2>
+          <p id="giro-pronto" class="messaggio ok" hidden><i class="bi bi-check-circle-fill"></i> Giroscopio collegato e azzerato: scegli l'utente qui sotto e premi AVVIA ATTIVITÀ.<br><span class="giro-pronto-nota">Creare o modificare una configurazione scollega il sensore: prima prepara le configurazioni, poi il giroscopio.</span></p>
+          <p id="giro-senza" class="messaggio avviso" hidden></p>
+          <p id="giro-dopo-salva" class="messaggio ok" hidden></p>
+          <p id="title-config" class="helper-text">Scegli la configurazione, poi premi AVVIA ATTIVITÀ.</p>
+          <p id="alert-config" class="messaggio" style="display: none;">Crea la tua prima configurazione prima di avviare il player.</p>
+          <ul id="config-list"></ul>
+          <div class="pct-azioni">
+            <a href="#" id="btn-start" class="btn-avvia" style="display:none;"><i class="bi bi-play-fill"></i> AVVIA ATTIVITÀ</a>
+            <a href="config.html" class="btn-primario"><i class="bi bi-plus-lg"></i> CREA CONFIGURAZIONE</a>
+          </div>
+        </div>
+        <div class="panel">
+          <h3><i class="bi bi-arrow-left-right"></i> Portare le configurazioni su un altro dispositivo</h3>
+          <div class="pct-azioni">
+            <button id="export-config" class="btn-secondario"><i class="bi bi-download"></i> Esporta</button>
+            <label class="btn-secondario" for="import-config"><i class="bi bi-upload"></i> Importa</label>
+            <input type="file" id="import-config" accept=".json" hidden />
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="container-sm">
+      <div id="div-video" class="row" style="display: none;">
+        <div class="col-12">
+          <div class="container videoWrapper">
+            <div id="player1"></div><div id="player2" style="display:none;"></div>
+            <div id="touch-layer" class="touch-layer" style="display: none;"></div>
+            <div id="touch-chooser" class="touch-chooser" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="close-div" style="display: none;"><button type="button" aria-label="Chiudi video">X</button></div>
+    </div>
+
+    <script src="asset/js/bootstrap.bundle.min.js"></script>
+    <script src="asset/js/audio-store.js"></script>
+    <script src="asset/js/local-player.js"></script>
+    <script src="asset/js/mixed-player.js"></script>
+    <script src="asset/js/index.js"></script>
+    <script src="asset/js/giroscopio-ponte.js"></script>
+  </body>   
+</html>
