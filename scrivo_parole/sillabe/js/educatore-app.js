@@ -100,7 +100,7 @@ function pulisciVoce(testo) {
 // GESTIONE SILLABE
 // ============================================
 
-function addSyllableFromInput() {
+function addSyllableFromInput(silenzioso = false) {
     const input = ui.syllableInput;
     if (!input) return;
 
@@ -113,10 +113,10 @@ function addSyllableFromInput() {
         if (appState.syllables.includes(s)) doppie++;
         else appState.syllables.push(s);
     });
-    if (doppie) showToast(doppie === 1 ? 'Sillaba già presente!' : `${doppie} sillabe erano già presenti`, 'warning');
+    if (doppie && !silenzioso) showToast(doppie === 1 ? 'Sillaba già presente!' : `${doppie} sillabe erano già presenti`, 'warning');
 
     input.value = '';
-    input.focus();
+    if (!silenzioso) input.focus();
 
     renderSyllables();
     updatePreview();
@@ -186,7 +186,7 @@ function clearSyllables() {
 // GESTIONE PAROLE TARGET
 // ============================================
 
-function addTargetWordFromInput() {
+function addTargetWordFromInput(silenzioso = false) {
     const input = ui.targetWordInput;
     if (!input) return;
 
@@ -198,10 +198,10 @@ function addTargetWordFromInput() {
         if (appState.targetWords.includes(w)) doppie++;
         else appState.targetWords.push(w);
     });
-    if (doppie) showToast(doppie === 1 ? 'Parola già presente!' : `${doppie} parole erano già presenti`, 'warning');
+    if (doppie && !silenzioso) showToast(doppie === 1 ? 'Parola già presente!' : `${doppie} parole erano già presenti`, 'warning');
 
     input.value = '';
-    input.focus();
+    if (!silenzioso) input.focus();
 
     renderTargetWords();
     updatePreview();
@@ -306,11 +306,18 @@ function updatePreview() {
 
 // Ridimensiona un'immagine (src = URL o data URL) e la restituisce come data URL.
 // Serve a incorporarla nell'esercizio: funziona offline e finisce nell'esportazione.
-function immagineComeDataUrl(src, latoMax = LATO_MAX_PITTOGRAMMA) {
+function immagineComeDataUrl(src, latoMax = LATO_MAX_PITTOGRAMMA, attesaMax = 10000) {
     return new Promise((resolve, reject) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
+        // Rete lenta o bloccata: non si resta ad aspettare per sempre
+        const timer = setTimeout(() => {
+            img.onload = img.onerror = null;
+            img.src = '';
+            reject(new Error('Tempo scaduto'));
+        }, attesaMax);
         img.onload = () => {
+            clearTimeout(timer);
             try {
                 const scala = Math.min(1, latoMax / Math.max(img.naturalWidth, img.naturalHeight));
                 const w = Math.max(1, Math.round(img.naturalWidth * scala));
@@ -332,7 +339,7 @@ function immagineComeDataUrl(src, latoMax = LATO_MAX_PITTOGRAMMA) {
                 reject(e);
             }
         };
-        img.onerror = () => reject(new Error('Immagine non leggibile'));
+        img.onerror = () => { clearTimeout(timer); reject(new Error('Immagine non leggibile')); };
         img.src = src;
     });
 }
@@ -340,14 +347,21 @@ function immagineComeDataUrl(src, latoMax = LATO_MAX_PITTOGRAMMA) {
 // Cerca il primo pittogramma ARASAAC della parola e lo scarica come data URL.
 // Senza rete (o senza risultati) restituisce null: l'esercizio mostrerà la parola scritta.
 async function pittogrammaComeDataUrl(parola) {
+    // Al massimo 8 secondi per la ricerca: con la rete bloccata il salvataggio
+    // non deve restare fermo su «Scarico i pittogrammi…»
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
     try {
-        const r = await fetch(`${ARASAAC_API}/pictograms/it/search/${encodeURIComponent(parola.toLowerCase())}`);
+        const r = await fetch(`${ARASAAC_API}/pictograms/it/search/${encodeURIComponent(parola.toLowerCase())}`,
+            ctrl ? { signal: ctrl.signal } : undefined);
+        if (timer) clearTimeout(timer);
         if (!r.ok) return null;
         const dati = await r.json();
         if (!Array.isArray(dati) || dati.length === 0) return null;
         const id = dati[0]._id;
         return await immagineComeDataUrl(`${ARASAAC_STATIC}/${id}/${id}_500.png`);
     } catch (e) {
+        if (timer) clearTimeout(timer);
         console.warn(`Pittogramma non disponibile per "${parola}":`, e.message || e);
         return null;
     }
@@ -357,32 +371,39 @@ async function pittogrammaComeDataUrl(parola) {
 // SALVATAGGIO ESERCIZIO
 // ============================================
 
+// Il pulsante resta sempre premibile (tranne mentre salva): se manca qualcosa,
+// saveExercise dice che cosa. Prima era disattivato senza sembrarlo, e premendolo
+// non succedeva nulla.
 function updateSaveButtonState() {
-    const canSave = !appState.saving &&
-                    appState.syllables.length >= 2 &&
-                    appState.targetWords.length >= 1;
-
     if (ui.btnSaveExercise) {
-        ui.btnSaveExercise.disabled = !canSave;
+        ui.btnSaveExercise.disabled = appState.saving;
     }
 }
 
 async function saveExercise() {
     if (appState.saving) return;
 
+    // Sillabe e parole scritte nei campi ma non ancora aggiunte con «+» o Invio:
+    // si aggiungono ora, così non vanno perse.
+    if (ui.syllableInput && ui.syllableInput.value.trim()) addSyllableFromInput(true);
+    if (ui.targetWordInput && ui.targetWordInput.value.trim()) addTargetWordFromInput(true);
+
     if (appState.syllables.length < 2) {
-        showStatus('Inserisci almeno 2 sillabe!', 'error');
+        showStatus('Inserisci almeno 2 sillabe (scrivile e premi «+» o Invio)', 'error');
+        showToast('Servono almeno 2 sillabe', 'warning');
         return;
     }
 
     if (appState.targetWords.length === 0) {
-        showStatus('Inserisci almeno 1 parola target!', 'error');
+        showStatus('Inserisci almeno 1 parola da comporre (scrivila e premi «+» o Invio)', 'error');
+        showToast('Serve almeno 1 parola da comporre', 'warning');
         return;
     }
 
     const impossibili = appState.targetWords.filter((w) => !Archivio.scomponi(w, appState.syllables));
     if (impossibili.length) {
         showStatus(`❌ Con queste sillabe non si può comporre: ${impossibili.join(', ')}`, 'error');
+        showToast(`Non si può comporre: ${impossibili.join(', ')}`, 'warning');
         return;
     }
 
@@ -398,31 +419,50 @@ async function saveExercise() {
             if (dataUrl) immagini[parola] = dataUrl;
         }
 
-        const esito = Archivio.salvaEsercizio({
+        const dati = {
             sillabe_disponibili: [...appState.syllables],
             parole_target: [...appState.targetWords],
             font_size: appState.accessibility.fontSize,
             bg_color: appState.accessibility.bgColor,
             text_color: appState.accessibility.textColor,
             immagini,
-        });
+        };
+
+        // Lo spazio del browser è condiviso con le altre app dello stesso indirizzo:
+        // se è pieno, l'esercizio si salva lo stesso, senza pittogrammi incorporati
+        // (durante l'esercizio verranno cercati su ARASAAC, se c'è la rete).
+        let esito;
+        let senzaSpazio = false;
+        try {
+            esito = Archivio.salvaEsercizio(dati);
+        } catch (e) {
+            if (!Object.keys(immagini).length) throw e;
+            console.warn('Spazio esaurito con i pittogrammi, salvo senza:', e.message || e);
+            esito = Archivio.salvaEsercizio({ ...dati, immagini: {} });
+            senzaSpazio = true;
+        }
 
         if (!esito.success) {
             showStatus(`❌ ${esito.message}`, 'error');
+            showToast(esito.message, 'error');
             return;
         }
 
-        const senza = appState.targetWords.length - Object.keys(immagini).length;
+        const senza = senzaSpazio ? appState.targetWords.length
+            : appState.targetWords.length - Object.keys(immagini).length;
         showStatus(
             `✅ Esercizio salvato con ${appState.targetWords.length} parole target!`
-            + (senza ? ` (${senza} senza pittogramma: si vedrà la parola scritta)` : ''),
+            + (senzaSpazio ? ' (spazio del browser quasi pieno: pittogrammi non salvati, verranno cercati online)'
+                : senza ? ` (${senza} senza pittogramma: si vedrà la parola scritta)` : ''),
             'success'
         );
+        showToast('Esercizio salvato!', 'success');
         resetForm();
         loadExercises();
     } catch (error) {
         console.error('❌ Errore salvataggio:', error);
         showStatus(`❌ ${error.message}`, 'error');
+        showToast(error.message || 'Salvataggio non riuscito', 'error');
     } finally {
         appState.saving = false;
         updateSaveButtonState();

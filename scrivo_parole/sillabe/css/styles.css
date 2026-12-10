@@ -1535,6 +1535,14 @@ body.user-mode-active .app-main {
     min-width: 120px;
 }
 
+/* Durante il salvataggio il pulsante è fermo e deve sembrarlo */
+.form-actions .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: wait;
+    transform: none;
+    box-shadow: none;
+}
+
 /* ============================================
    ANIMATIONS
    ============================================ */

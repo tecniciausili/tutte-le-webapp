@@ -17,6 +17,9 @@ const ALFABETO_ITALIANO = [
 // Lato massimo delle immagini salvate (px): tiene leggero localStorage.
 const LATO_MAX_IMMAGINE = 600;
 
+// Una lettera: A-Z e le vocali accentate (PERCHÉ, CITTÀ…)
+const RE_LETTERA = /^[A-ZÀ-ÖØ-Þ]$/;
+
 // =====================================================
 // STATO APPLICAZIONE
 // =====================================================
@@ -31,7 +34,8 @@ let appState = {
     selectedImageType: 'nessuna',
     selectedArasaacId: null,
     selectedArasaacUrl: null,
-    selectedUploadDataUrl: null
+    selectedUploadDataUrl: null,
+    saving: false
 };
 
 // =====================================================
@@ -127,11 +131,18 @@ function renderExercisesList() {
 
 // Ridimensiona un'immagine (src = URL o data URL) e la restituisce come data URL.
 // Serve a incorporarla nell'esercizio: funziona offline e finisce nell'esportazione.
-function immagineComeDataUrl(src, latoMax = LATO_MAX_IMMAGINE) {
+function immagineComeDataUrl(src, latoMax = LATO_MAX_IMMAGINE, attesaMax = 10000) {
     return new Promise((resolve, reject) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
+        // Rete lenta o bloccata: non si resta ad aspettare per sempre
+        const timer = setTimeout(() => {
+            img.onload = img.onerror = null;
+            img.src = '';
+            reject(new Error('Tempo scaduto'));
+        }, attesaMax);
         img.onload = () => {
+            clearTimeout(timer);
             try {
                 const scala = Math.min(1, latoMax / Math.max(img.naturalWidth, img.naturalHeight));
                 const w = Math.max(1, Math.round(img.naturalWidth * scala));
@@ -153,18 +164,23 @@ function immagineComeDataUrl(src, latoMax = LATO_MAX_IMMAGINE) {
                 reject(e);
             }
         };
-        img.onerror = () => reject(new Error('Immagine non leggibile'));
+        img.onerror = () => { clearTimeout(timer); reject(new Error('Immagine non leggibile')); };
         img.src = src;
     });
 }
 
 async function saveConfig() {
+    if (appState.saving) return;
+
     const parolaTarget = document.getElementById('parolaTarget').value.trim().toUpperCase();
 
     if (!parolaTarget) {
         showToast('Inserisci una parola target', 'warning');
         return;
     }
+
+    // Lettere scritte nel campo ma non ancora aggiunte con «+» o Invio: si aggiungono ora
+    if (document.getElementById('letterInput').value.trim()) addLetterFromInput();
 
     if (appState.selectedLetters.length === 0) {
         showToast('Seleziona almeno una lettera', 'warning');
@@ -192,12 +208,17 @@ async function saveConfig() {
             return;
         }
         // Prova a incorporare il pittogramma; se la rete non lo permette resta il link
+        appState.saving = true;
+        updateSaveButton();
         try {
             selectedUrl = await immagineComeDataUrl(
                 `https://static.arasaac.org/pictograms/${selectedArasaacId}/${selectedArasaacId}_500.png`, 500);
         } catch (e) {
             console.warn('[ARASAAC] Pittogramma non incorporato, uso il link:', e);
             selectedUrl = null;
+        } finally {
+            appState.saving = false;
+            updateSaveButton();
         }
     } else if (tipoImmagine === 'upload') {
         selectedUrl = appState.selectedUploadDataUrl;
@@ -207,19 +228,33 @@ async function saveConfig() {
         }
     }
 
+    const dati = {
+        parola_target: parolaTarget,
+        lettere_disponibili: appState.selectedLetters,
+        tipo_immagine: tipoImmagine,
+        id_arasaac: selectedArasaacId,
+        url_immagine: selectedUrl
+    };
+
     let data;
     try {
-        data = Archivio.salvaConfig({
-            parola_target: parolaTarget,
-            lettere_disponibili: appState.selectedLetters,
-            tipo_immagine: tipoImmagine,
-            id_arasaac: selectedArasaacId,
-            url_immagine: selectedUrl
-        });
+        data = Archivio.salvaConfig(dati);
     } catch (error) {
-        console.error('[Save] Errore:', error);
-        showToast(error.message || 'Errore salvataggio', 'error');
-        return;
+        // Spazio del browser pieno (è condiviso con le altre app dello stesso indirizzo):
+        // il pittogramma ARASAAC si può non incorporare, l'esercizio lo prenderà online.
+        if (tipoImmagine === 'arasaac' && selectedUrl) {
+            try {
+                data = Archivio.salvaConfig({ ...dati, url_immagine: null });
+                showToast('Spazio quasi pieno: pittogramma non salvato, verrà caricato online', 'warning');
+            } catch (e2) {
+                error = e2;
+            }
+        }
+        if (!data) {
+            console.error('[Save] Errore:', error);
+            showToast(error.message || 'Errore salvataggio', 'error');
+            return;
+        }
     }
 
     if (data.success) {
@@ -272,7 +307,7 @@ function addTargetLetters() {
     const lettereParola = [...new Set(parola.split(''))];
     
     lettereParola.forEach(l => {
-        if (!appState.selectedLetters.includes(l) && /^[A-Z]$/.test(l)) {
+        if (!appState.selectedLetters.includes(l) && RE_LETTERA.test(l)) {
             appState.selectedLetters.push(l);
         }
     });
@@ -290,7 +325,7 @@ function clearLetters() {
 
 function addLetterFromInput() {
     const input = document.getElementById('letterInput');
-    const letters = input.value.toUpperCase().split('').filter(l => /^[A-Z]$/.test(l));
+    const letters = input.value.toUpperCase().split('').filter(l => RE_LETTERA.test(l));
     
     letters.forEach(l => {
         if (!appState.selectedLetters.includes(l)) {
@@ -339,19 +374,11 @@ function onParolaChange() {
     updateSaveButton();
 }
 
+// Il pulsante resta premibile (tranne mentre salva): se manca qualcosa, saveConfig
+// lo dice con un messaggio. Disattivato senza spiegazioni non si capiva il perché.
 function updateSaveButton() {
     const btn = document.getElementById('btnSaveConfig');
-    const parola = document.getElementById('parolaTarget').value.trim();
-
-    let imageOk = true;
-    if (appState.selectedImageType === 'arasaac' && !appState.selectedArasaacId) {
-        imageOk = false;
-    }
-    if (appState.selectedImageType === 'upload' && !appState.selectedUploadDataUrl) {
-        imageOk = false;
-    }
-
-    btn.disabled = !parola || appState.selectedLetters.length === 0 || !imageOk;
+    btn.disabled = appState.saving;
 }
 
 // =====================================================
