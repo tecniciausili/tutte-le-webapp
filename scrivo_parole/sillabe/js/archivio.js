@@ -123,15 +123,23 @@ const Archivio = (() => {
 
   // ==================== ESERCIZI ====================
 
+  // Sillabe, parole e chiavi delle immagini sempre in maiuscolo, anche per gli
+  // esercizi arrivati da un file importato o da versioni precedenti.
   function normalizzaEsercizio(c) {
+    const immagini = {};
+    if (c.immagini && typeof c.immagini === 'object') {
+      Object.keys(c.immagini).forEach((k) => { immagini[normalizza(k)] = c.immagini[k]; });
+    }
     return {
       ...c,
-      sillabe_disponibili: Array.isArray(c.sillabe_disponibili) ? c.sillabe_disponibili : [],
-      parole_target: Array.isArray(c.parole_target) ? c.parole_target : [],
+      sillabe_disponibili: Array.isArray(c.sillabe_disponibili)
+        ? [...new Set(c.sillabe_disponibili.map(normalizza).filter(Boolean))] : [],
+      parole_target: Array.isArray(c.parole_target)
+        ? [...new Set(c.parole_target.map(normalizza).filter(Boolean))] : [],
       font_size: numeroIn(c.font_size, 1.5, 10, ACCESSIBILITA_DEFAULT.font_size),
       bg_color: coloreValido(c.bg_color, ACCESSIBILITA_DEFAULT.bg_color),
       text_color: coloreValido(c.text_color, ACCESSIBILITA_DEFAULT.text_color),
-      immagini: c.immagini && typeof c.immagini === 'object' ? c.immagini : {},
+      immagini,
     };
   }
 

@@ -5,7 +5,7 @@
    prefisso «trova_forma_» e all'attivazione si cancellano SOLO le sue versioni vecchie, mai le
    cache delle altre app. Strategia «prima la rete»: online si usa sempre l'ultima versione. */
 const PREFISSO = 'trova_forma_';
-const CACHE_NAME = `${PREFISSO}v1.1.0`;
+const CACHE_NAME = `${PREFISSO}v1.1.1`;
 const SHELL = [
   './', './index.html', './manifest.json', './css/style.css?v=1.1.0',
   './js/installa.js?v=2.1',

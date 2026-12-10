@@ -12,7 +12,13 @@
  *             data-cosa="Esercizi, impostazioni e risultati"
  *             aria-label="Menu" title="Menu">…</button>
  * e in fondo alla pagina, dopo js/archivio.js, js/installa.js e lo script di «Aggiorna l'app»:
- *     <script src="js/menu.js?v=1.0"></script>
+ *     <script src="js/menu.js?v=1.1"></script>
+ *
+ * Versione 1.1: «Importa dati» apre SUBITO la scelta del file (pennetta, cartelle…) e
+ * chiede conferma solo dopo, con una finestra della pagina. Prima la conferma era una
+ * finestra del browser (confirm) con l'indirizzo di Azure, e dopo averla chiusa su
+ * tablet il browser non apriva più la scelta del file. Anche gli altri messaggi sono
+ * finestre della pagina, senza l'indirizzo del sito.
  *
  * Si appoggia a ciò che l'app ha già:
  *   - Archivio.esportaDati() / Archivio.importaDati(oggetto)   (js/archivio.js)
@@ -47,6 +53,17 @@
 .mnu-avviso{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(520px,92vw);
   background:#263238;color:#fff;padding:14px 20px;border-radius:14px;font-size:1rem;line-height:1.4;z-index:9002;
   box-shadow:0 6px 24px rgba(0,0,0,.3);text-align:center}
+.mnu-dlg-sfondo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9100;display:flex;align-items:center;justify-content:center;padding:16px}
+.mnu-dlg{background:#fff;color:#263238;border-radius:16px;max-width:min(480px,94vw);width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35);
+  padding:1.5rem;font-family:inherit;text-align:left;box-sizing:border-box}
+.mnu-dlg h3{margin:0 0 .8rem;font-size:1.3rem;color:var(--mnu-colore)}
+.mnu-dlg p{margin:0 0 1.3rem;font-size:1.05rem;line-height:1.5;white-space:pre-line}
+.mnu-dlg-pulsanti{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+.mnu-dlg-pulsanti button{min-height:52px;min-width:120px;padding:.7rem 1.4rem;border-radius:12px;font:inherit;font-size:1.05rem;
+  font-weight:600;cursor:pointer;border:2px solid var(--mnu-colore)}
+.mnu-dlg-annulla{background:#fff;color:var(--mnu-colore)}
+.mnu-dlg-ok{background:var(--mnu-colore);color:#fff}
+.mnu-dlg-pulsanti button:focus-visible{outline:3px solid #263238;outline-offset:2px}
 `;
     const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     const ICONE = {
@@ -98,7 +115,7 @@
                 <li><button type="button" data-voce="aggiorna" class="mnu-aggiorna">${ICONE.aggiorna} Aggiorna App</button></li>
             </ul>
             ${conArchivio ? '<p class="mnu-nota"></p>' : ''}
-            <input type="file" accept="application/json,.json" hidden>`;
+            <input type="file" accept=".json,application/json,text/plain,application/octet-stream" hidden>`;
         const nota = pannello.querySelector('.mnu-nota');
         if (nota) {
             nota.textContent = `${cosa} restano solo su questo dispositivo. Con «Esporta dati» ne salvi una copia in un file; `
@@ -123,6 +140,53 @@
             pannello.classList.remove('mnu-aperto');
             pulsante.setAttribute('aria-expanded', 'false');
             pulsante.focus();
+        }
+
+        // Finestra della pagina (al posto di alert/confirm, che sul tablet mostrano
+        // l'indirizzo del sito). Restituisce true se si preme il pulsante principale.
+        function finestra(titolo, testo, ok = 'OK', annulla = null) {
+            return new Promise((risolvi) => {
+                const fondo = document.createElement('div');
+                fondo.className = 'mnu-dlg-sfondo';
+                fondo.style.setProperty('--mnu-colore', colore);
+                const dlg = document.createElement('div');
+                dlg.className = 'mnu-dlg';
+                dlg.setAttribute('role', 'dialog');
+                dlg.setAttribute('aria-modal', 'true');
+                const h = document.createElement('h3');
+                h.textContent = titolo;
+                const p = document.createElement('p');
+                p.textContent = testo;
+                const riga = document.createElement('div');
+                riga.className = 'mnu-dlg-pulsanti';
+                const fine = (esito) => {
+                    document.removeEventListener('keydown', tasti, true);
+                    fondo.remove();
+                    risolvi(esito);
+                };
+                const tasti = (e) => {
+                    if (e.key === 'Escape') { e.stopPropagation(); fine(false); }
+                };
+                if (annulla) {
+                    const bA = document.createElement('button');
+                    bA.type = 'button';
+                    bA.className = 'mnu-dlg-annulla';
+                    bA.textContent = annulla;
+                    bA.addEventListener('click', () => fine(false));
+                    riga.appendChild(bA);
+                }
+                const bOk = document.createElement('button');
+                bOk.type = 'button';
+                bOk.className = 'mnu-dlg-ok';
+                bOk.textContent = ok;
+                bOk.addEventListener('click', () => fine(true));
+                riga.appendChild(bOk);
+                dlg.append(h, p, riga);
+                fondo.appendChild(dlg);
+                document.body.appendChild(fondo);
+                document.addEventListener('keydown', tasti, true);
+                bOk.focus();
+            });
         }
 
         // Messaggio breve in basso (resta qualche secondo)
@@ -151,15 +215,14 @@
                 setTimeout(() => URL.revokeObjectURL(url), 2000);
                 avviso(`Dati esportati nel file «${nomeFile}»: lo trovi fra i file scaricati.`);
             } catch (e) {
-                alert(`Esportazione non riuscita: ${e.message}`);
+                finestra('Esportazione non riuscita', e.message);
             }
         }
 
+        // La scelta del file si apre SUBITO, nello stesso tocco: se prima compare una
+        // finestra di conferma, su tablet il browser non la apre più.
         function importa() {
             chiudi();
-            if (!confirm(`IMPORTA DATI\n\n${cosa} di questo dispositivo verranno sostituiti con quelli del file.\n\nContinuare?`)) {
-                return;
-            }
             campoFile.value = '';
             campoFile.click();
         }
@@ -167,17 +230,23 @@
         campoFile.addEventListener('change', async (e) => {
             const scelto = e.target.files && e.target.files[0];
             if (!scelto) return;
+            let oggetto;
             try {
-                let oggetto;
-                try {
-                    oggetto = JSON.parse(await scelto.text());
-                } catch (err) {
-                    throw new Error(`il file non è leggibile (serve il .json esportato da ${nome})`);
-                }
-                await Archivio.importaDati(oggetto);
-                alert('Dati importati su questo dispositivo.');
+                oggetto = JSON.parse(await scelto.text());
             } catch (err) {
-                alert(`Importazione non riuscita: ${err.message}`);
+                await finestra('Importazione non riuscita',
+                    `Il file «${scelto.name}» non è leggibile: serve il file .json esportato da ${nome}.`);
+                return;
+            }
+            const conferma = await finestra('Importa dati',
+                `${cosa} di questo dispositivo verranno sostituiti con quelli del file «${scelto.name}».\n\nContinuare?`,
+                'Importa', 'Annulla');
+            if (!conferma) return;
+            try {
+                await Archivio.importaDati(oggetto);
+                await finestra('Dati importati', 'I dati del file sono stati caricati su questo dispositivo.');
+            } catch (err) {
+                await finestra('Importazione non riuscita', err.message);
             }
         });
 
@@ -188,7 +257,7 @@
             if (p && !p.disabled) {
                 p.click();
             } else if (p) {
-                alert(`${nome} è già installata su questo dispositivo.`);
+                finestra(nome, `${nome} è già installata su questo dispositivo.`);
             }
         }
 

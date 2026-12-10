@@ -104,12 +104,17 @@ const Archivio = (() => {
   // ==================== ESERCIZI ====================
 
   // Esercizi attivi, dal più recente (come get_config_list).
+  // Parola e lettere sempre in maiuscolo, anche per gli esercizi arrivati da un
+  // file importato o da versioni precedenti.
   function getConfigList() {
     return lista(CHIAVI.config)
       .filter((c) => c.stato !== 'archiviata')
       .map((c) => ({
         ...c,
-        lettere_disponibili: Array.isArray(c.lettere_disponibili) ? c.lettere_disponibili : [],
+        parola_target: String(c.parola_target || '').trim().toUpperCase(),
+        lettere_disponibili: Array.isArray(c.lettere_disponibili)
+          ? [...new Set(c.lettere_disponibili.map((l) => String(l).toUpperCase()).filter(Boolean))]
+          : [],
       }))
       .sort((a, b) => (b.id_config || 0) - (a.id_config || 0));
   }

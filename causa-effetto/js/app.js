@@ -8,7 +8,7 @@ const CACHE_ARASAAC = `${PREFISSO_CACHE}arasaac`;
 
 const APP_CONFIG = {
   nome: 'Causa Effetto',
-  versione: '1.0.9',
+  versione: '1.0.10',
 };
 window.APP_CONFIG = APP_CONFIG;
 
@@ -108,12 +108,72 @@ const App = (() => {
     }
   }
 
+  // Finestra della pagina al posto di alert/confirm: quelle del browser mostrano
+  // l'indirizzo del sito e, su tablet, dopo una conferma la scelta del file non si apre.
+  // Restituisce true se si preme il pulsante principale.
+  function finestraPagina(titolo, testo, ok = 'OK', annulla = null) {
+    if (!document.getElementById('impDlgStile')) {
+      const st = document.createElement('style');
+      st.id = 'impDlgStile';
+      st.textContent = '.imp-dlg-sfondo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px}'
+        + '.imp-dlg{background:#fff;color:#263238;border-radius:16px;max-width:min(480px,94vw);width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:1.5rem;font-family:inherit;text-align:left;box-sizing:border-box}'
+        + '.imp-dlg h3{margin:0 0 .8rem;font-size:1.3rem;color:var(--imp-colore)}'
+        + '.imp-dlg p{margin:0 0 1.3rem;font-size:1.05rem;line-height:1.5;white-space:pre-line}'
+        + '.imp-dlg-pulsanti{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}'
+        + '.imp-dlg-pulsanti button{min-height:52px;min-width:120px;padding:.7rem 1.4rem;border-radius:12px;font:inherit;font-size:1.05rem;font-weight:600;cursor:pointer;border:2px solid var(--imp-colore)}'
+        + '.imp-dlg-annulla{background:#fff;color:var(--imp-colore)}'
+        + '.imp-dlg-ok{background:var(--imp-colore);color:#fff}'
+        + '.imp-dlg-pulsanti button:focus-visible{outline:3px solid #263238;outline-offset:2px}';
+      document.head.appendChild(st);
+    }
+    return new Promise((risolvi) => {
+      const fondo = document.createElement('div');
+      fondo.className = 'imp-dlg-sfondo';
+      fondo.style.setProperty('--imp-colore', document.querySelector('meta[name="theme-color"]')?.content || '#455A64');
+      const dlg = document.createElement('div');
+      dlg.className = 'imp-dlg';
+      dlg.setAttribute('role', 'dialog');
+      dlg.setAttribute('aria-modal', 'true');
+      const h = document.createElement('h3');
+      h.textContent = titolo;
+      const p = document.createElement('p');
+      p.textContent = testo;
+      const riga = document.createElement('div');
+      riga.className = 'imp-dlg-pulsanti';
+      const tasti = (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); fine(false); }
+      };
+      const fine = (esito) => {
+        document.removeEventListener('keydown', tasti, true);
+        fondo.remove();
+        risolvi(esito);
+      };
+      if (annulla) {
+        const bA = document.createElement('button');
+        bA.type = 'button';
+        bA.className = 'imp-dlg-annulla';
+        bA.textContent = annulla;
+        bA.addEventListener('click', () => fine(false));
+        riga.appendChild(bA);
+      }
+      const bOk = document.createElement('button');
+      bOk.type = 'button';
+      bOk.className = 'imp-dlg-ok';
+      bOk.textContent = ok;
+      bOk.addEventListener('click', () => fine(true));
+      riga.appendChild(bOk);
+      dlg.append(h, p, riga);
+      fondo.appendChild(dlg);
+      document.body.appendChild(fondo);
+      document.addEventListener('keydown', tasti, true);
+      bOk.focus();
+    });
+  }
+
+  // La scelta del file si apre SUBITO, nello stesso tocco (pennetta, cartelle…);
+  // la conferma arriva dopo, quando il file è stato scelto.
   function importa() {
     alternaMenu(false);
-    if (!confirm('📥 IMPORTA DATI\n\nI dati del file (oggetti, aspetto, video e impostazioni della sessione) '
-      + 'sostituiranno quelli attuali di questo dispositivo.\n\nContinuare?')) {
-      return;
-    }
     const campo = document.getElementById('fileImporta');
     campo.value = '';
     campo.click();
@@ -124,13 +184,26 @@ const App = (() => {
     if (!file) {
       return;
     }
+    let oggetto;
     try {
-      const oggetto = JSON.parse(await file.text());
+      oggetto = JSON.parse(await file.text());
+    } catch (err) {
+      await finestraPagina('❌ Importazione non riuscita',
+        `Il file «${file.name}» non è leggibile: serve il file .json esportato da questa app.`);
+      return;
+    }
+    if (!(await finestraPagina('📥 Importa dati',
+      `I dati del file «${file.name}» (oggetti, aspetto, video e impostazioni della sessione) `
+      + 'sostituiranno quelli attuali di questo dispositivo.\n\nContinuare?',
+      'Importa', 'Annulla'))) {
+      return;
+    }
+    try {
       const esito = await Archivio.importaDati(oggetto);
-      alert(`✅ Dati importati: ${esito.oggetti} ${esito.oggetti === 1 ? 'oggetto' : 'oggetti'} e ${esito.youtube} video.\n\nL'app viene ricaricata.`);
+      await finestraPagina('✅ Dati importati', `${esito.oggetti} ${esito.oggetti === 1 ? 'oggetto' : 'oggetti'} e ${esito.youtube} video.\n\nL'app viene ricaricata.`);
       window.location.reload();
     } catch (err) {
-      alert(`❌ Importazione non riuscita: ${err.message}`);
+      await finestraPagina('❌ Importazione non riuscita', err.message);
     }
   }
 

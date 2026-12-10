@@ -85,7 +85,7 @@
             <li><button type="button" data-app="informazioni"><i class="bi bi-info-circle"></i> Informazioni</button></li>
             <li><button type="button" data-app="aggiorna" class="menu-aggiorna"><i class="bi bi-arrow-repeat"></i> Aggiorna App</button></li>
         </ul>
-        <input type="file" id="fileImporta" accept="application/json,.json" hidden>
+        <input type="file" id="fileImporta" accept=".json,application/json,text/plain,application/octet-stream" hidden>
     </nav>
     <div class="overlay" id="overlay" data-app="chiudi-menu"></div>
 
@@ -200,7 +200,7 @@
     <script src="js/riproduttore.js?v=1.0.9"></script>
     <script src="js/educatore.js?v=1.0.9"></script>
     <script src="js/utente.js?v=1.0.9"></script>
-    <script src="js/app.js?v=1.0.9"></script>
+    <script src="js/app.js?v=1.0.10"></script>
 
     <script>
         if ('serviceWorker' in navigator) {

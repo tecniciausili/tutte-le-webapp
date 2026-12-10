@@ -126,7 +126,7 @@
             <li><button type="button" data-app="informazioni"><span class="ms" aria-hidden="true">info</span> Informazioni</button></li>
             <li><button type="button" data-app="aggiorna" class="menu-aggiorna"><span class="ms" aria-hidden="true">sync</span> Aggiorna App</button></li>
         </ul>
-        <input type="file" id="fileImporta" accept="application/json,.json" hidden>
+        <input type="file" id="fileImporta" accept=".json,application/json,text/plain,application/octet-stream" hidden>
     </nav>
     <div class="overlay" id="overlay" data-app="chiudi-menu"></div>
 
@@ -211,7 +211,7 @@
     <script src="js/mulberry-dati.js?v=1.5.6"></script>
     <script src="js/mulberry.js?v=1.5.6"></script>
     <script src="js/editor.js?v=1.5.6"></script>
-    <script src="js/app.js?v=1.5.6"></script>
+    <script src="js/app.js?v=1.5.7"></script>
 
     <script>
         if ('serviceWorker' in navigator && location.protocol !== 'file:') {
