@@ -3,8 +3,8 @@
 // in turn trigger the install event again.
 // Prefisso proprio: il sito ospita più app sullo stesso indirizzo e ognuna cancella solo le sue cache.
 const PREFISSO = 'playerct-';
-const PRECACHE = PREFISSO + 'precache-v42';
-const RUNTIME = PREFISSO + 'runtime-v42';
+const PRECACHE = PREFISSO + 'precache-v43';
+const RUNTIME = PREFISSO + 'runtime-v43';
 
 // A list of local resources we always want to be cached.
 const PRECACHE_URLS = [

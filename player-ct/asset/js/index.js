@@ -1418,90 +1418,203 @@ function handleCloseVideo() {
 }
 
 
-function handleExportConfig() {
-    let lc = JSON.parse(localStorage.getItem(LCName));
+// ---- Esporta / Importa ----
+// Il file esportato contiene tutto quello che serve per ritrovare l'app uguale su un altro
+// dispositivo o indirizzo: configurazioni, impostazioni del giroscopio e file audio locali.
+// L'importazione accetta anche i file vecchi (solo l'elenco delle configurazioni).
+const PREFISSO_GIRO = "playerct-giro-";
 
-    const jsonStr = JSON.stringify(lc);
+function blobInDataUrl(blob) {
+    return new Promise(function(resolve, reject) {
+        const r = new FileReader();
+        r.onload = function() { resolve(r.result); };
+        r.onerror = function() { reject(r.error); };
+        r.readAsDataURL(blob);
+    });
+}
 
-    let element = document.createElement('a');
+function dataUrlInBlob(dataUrl) {
+    const virgola = dataUrl.indexOf(",");
+    const testa = dataUrl.slice(0, virgola);
+    const tipo = (testa.match(/^data:([^;]*)/) || [])[1] || "";
+    const bin = atob(dataUrl.slice(virgola + 1));
+    const byte = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) byte[i] = bin.charCodeAt(i);
+    return new Blob([byte], { type: tipo });
+}
 
-    element.setAttribute(
-        'href',
-        'data:text/plain;charset=utf-8,' + encodeURIComponent(jsonStr)
+// Completa i campi mancanti delle configurazioni create con versioni precedenti.
+function normalizzaConfig(item) {
+    item.mode2 = item.mode2 || null;
+    item.ybcode2 = item.ybcode2 || null;
+    item.start2 = item.start2 || 0;
+    item.seconds2 = item.seconds2 || 0;
+    item.enableInactivityAudio = item.hasOwnProperty("enableInactivityAudio") ? item.enableInactivityAudio : false;
+    item.inactivityTime = item.hasOwnProperty("inactivityTime") ? item.inactivityTime : 10;
+    item.enableInactivityAudio2 = item.hasOwnProperty("enableInactivityAudio2") ? item.enableInactivityAudio2 : false;
+    item.inactivityTime2 = item.hasOwnProperty("inactivityTime2") ? item.inactivityTime2 : 10;
+    item.motionEnabled = item.motionEnabled === true;
+    item.touchMode = item.touchMode === true;
+    item.touchRound = item.touchRound === "tap" ? "tap" : "round";
+    item.touchRound2 = item.touchRound2 === "tap" ? "tap" : "round";
+    return item;
+}
+
+// Impronta di una configurazione (chiavi in ordine) per riconoscere i doppioni.
+function improntaConfig(item) {
+    const ordina = function(v) {
+        if (Array.isArray(v)) return v.map(ordina);
+        if (v && typeof v === "object") {
+            const o = {};
+            Object.keys(v).sort().forEach(function(k) { o[k] = ordina(v[k]); });
+            return o;
+        }
+        return v;
+    };
+    return JSON.stringify(ordina(normalizzaConfig(JSON.parse(JSON.stringify(item)))));
+}
+
+async function handleExportConfig() {
+    const configs = getConfigurations();
+
+    const giroscopio = {};
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(PREFISSO_GIRO) === 0) giroscopio[k] = localStorage.getItem(k);
+    }
+
+    let audio = [];
+    let audioMancanti = 0;
+    try {
+        const ids = Array.from(AudioStore.referencedIds(configs));
+        const tracce = ids.length ? await AudioStore.getTracks(ids) : [];
+        audioMancanti = ids.length - tracce.length;
+        audio = await Promise.all(tracce.map(async function(t) {
+            return { id: t.id, name: t.name, type: t.type, createdAt: t.createdAt, data: await blobInDataUrl(t.blob) };
+        }));
+    } catch (err) {
+        console.warn("File audio non esportati:", err);
+    }
+
+    const copia = {
+        formato: "playerct-backup",
+        versione: 1,
+        esportatoIl: new Date().toISOString(),
+        configurazioni: configs,
+        giroscopio: giroscopio,
+        audio: audio
+    };
+
+    const url = URL.createObjectURL(
+        new Blob([JSON.stringify(copia)], { type: "application/json" })
     );
-
-    element.setAttribute(
-        'download',
-        "ConfigsPlayerCT.json"
-    );
-
-    element.style.display = 'none';
-
+    const element = document.createElement("a");
+    element.href = url;
+    element.download = "ConfigsPlayerCT.json";
+    element.style.display = "none";
     document.body.appendChild(element);
-
     element.click();
-
-    alert("Configurazioni esportate");
-
     document.body.removeChild(element);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+
+    let msg = "Esportazione completata.\nConfigurazioni: " + configs.length;
+    if (audio.length) msg += "\nFile audio: " + audio.length;
+    if (Object.keys(giroscopio).length) msg += "\nImpostazioni del giroscopio: sì";
+    if (audioMancanti > 0) msg += ".\n\nAttenzione: " + audioMancanti + " file audio non sono su questo dispositivo e non sono nel file.";
+    alert(msg);
 }
 
 
 async function handleImportConfig(event) {
+    const input = event.target;
+    const file = input.files.item(0);
+    if (!file) return;
 
-    const file = event.target.files.item(0);
-    const text = await file.text();
+    let dati;
+    try {
+        dati = JSON.parse(await file.text());
+    } catch (err) {
+        dati = null;
+    }
+    input.value = ""; // così si può reimportare lo stesso file
 
-    let arr = JSON.parse(text);
+    const arr = Array.isArray(dati)
+        ? dati
+        : (dati && Array.isArray(dati.configurazioni) ? dati.configurazioni : null);
 
-    if (!Array.isArray(arr)) {
+    if (!arr) {
         alert("Contenuto del file non valido");
+        return;
     }
 
-    let lc = JSON.parse(localStorage.getItem(LCName)) || [];
+    // 1) file audio (prima delle configurazioni, che li richiamano per id)
+    let audioOk = 0;
+    let audioErr = 0;
+    const audio = (dati && Array.isArray(dati.audio)) ? dati.audio : [];
+    for (const t of audio) {
+        if (!t || !t.id || typeof t.data !== "string") continue;
+        try {
+            const gia = await AudioStore.getTracks([t.id]);
+            if (!gia.length) {
+                await AudioStore.putTrack({
+                    id: t.id,
+                    name: t.name || "audio",
+                    type: t.type || "",
+                    createdAt: t.createdAt || Date.now(),
+                    blob: dataUrlInBlob(t.data)
+                });
+            }
+            audioOk++;
+        } catch (err) {
+            console.warn("File audio non importato:", t.name, err);
+            audioErr++;
+        }
+    }
 
-    var i = 0;
+    // 2) impostazioni del giroscopio
+    let giroOk = false;
+    const giro = (dati && dati.giroscopio && typeof dati.giroscopio === "object") ? dati.giroscopio : {};
+    Object.keys(giro).forEach(function(k) {
+        if (k.indexOf(PREFISSO_GIRO) === 0 && typeof giro[k] === "string") {
+            localStorage.setItem(k, giro[k]);
+            giroOk = true;
+        }
+    });
+
+    // 3) configurazioni, saltando quelle già presenti
+    const lc = getConfigurations();
+    const presenti = new Set(lc.filter(Boolean).map(improntaConfig));
+    let nuove = 0;
+    let doppie = 0;
 
     arr.forEach(function(item) {
-
-        item.mode2 = item.mode2 || null;
-        item.ybcode2 = item.ybcode2 || null;
-        item.start2 = item.start2 || 0;
-        item.seconds2 = item.seconds2 || 0;
-
-        item.enableInactivityAudio =
-            item.hasOwnProperty("enableInactivityAudio")
-                ? item.enableInactivityAudio
-                : false;
-
-        item.inactivityTime =
-            item.hasOwnProperty("inactivityTime")
-                ? item.inactivityTime
-                : 10;
-
-        item.enableInactivityAudio2 =
-            item.hasOwnProperty("enableInactivityAudio2")
-                ? item.enableInactivityAudio2
-                : false;
-
-        item.inactivityTime2 =
-            item.hasOwnProperty("inactivityTime2")
-                ? item.inactivityTime2
-                : 10;
-        item.motionEnabled = item.motionEnabled === true;
-        item.touchMode = item.touchMode === true;
-        item.touchRound = item.touchRound === "tap" ? "tap" : "round";
-        item.touchRound2 = item.touchRound2 === "tap" ? "tap" : "round";
-
+        if (!item || typeof item !== "object") return;
+        normalizzaConfig(item);
+        const impronta = improntaConfig(item);
+        if (presenti.has(impronta)) {
+            doppie++;
+            return;
+        }
+        presenti.add(impronta);
         lc.push(item);
-        i++;
+        nuove++;
     });
 
     localStorage.setItem(LCName, JSON.stringify(lc));
 
-    alert(`Importate correttamente ${i} configurazioni`);
+    let msg = "Importazione completata.\nConfigurazioni nuove: " + nuove;
+    if (doppie) msg += "\nGià presenti, non duplicate: " + doppie;
+    if (audioOk) msg += "\nFile audio: " + audioOk;
+    if (giroOk) msg += "\nImpostazioni del giroscopio ripristinate";
+    if (audioErr) msg += "\n\nAttenzione: " + audioErr + " file audio non sono stati importati.";
+    alert(msg);
 
     htmlConfigList(lc);
+    if (lc.length) {
+        document.querySelector(selector.alertConfig).style.display = "none";
+        document.querySelector(selector.titleConfig).style.display = "";
+        document.querySelector(selector.exportConfig).style.display = "inline";
+    }
 }
 
 

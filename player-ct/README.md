@@ -9,6 +9,11 @@ cache del service worker con prefisso `playerct-` (a ogni modifica aumentare la 
 La chiave YouTube (solo per la ricerca dei video nella Configurazione) è in `asset/js/api-key.js`:
 va limitata nella console Google al dominio del sito.
 
+Esporta / Importa (pagina iniziale): il file `ConfigsPlayerCT.json` contiene configurazioni,
+impostazioni del giroscopio (`playerct-giro-*`) e file audio locali (in base64). Serve anche
+per passare dal vecchio indirizzo a questo. L'importazione accetta anche i file vecchi
+(solo l'elenco delle configurazioni) e salta le configurazioni già presenti.
+
 ## Come si usa
 ```
 Prima le configurazioni, poi il giroscopio: creare o modificare una configurazione

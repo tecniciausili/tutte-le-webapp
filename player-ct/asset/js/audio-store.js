@@ -93,5 +93,17 @@ const AudioStore = (function() {
         });
     }
 
-    return { addFile: addFile, getTracks: getTracks, removeUnused: removeUnused };
+    // Usata dall'importazione: rimette una traccia esportata con il suo id originale.
+    async function putTrack(track) {
+        await run("readwrite", function(store) { store.put(track); });
+        requestPersistence();
+    }
+
+    return {
+        addFile: addFile,
+        getTracks: getTracks,
+        putTrack: putTrack,
+        referencedIds: referencedIds,
+        removeUnused: removeUnused
+    };
 })();
