@@ -190,7 +190,14 @@ function cleanupVideo() {
   ytp = null; playerOpen = false; playerId = null;
   $('#pbox').replaceChildren(); $('#player').hidden = true;
 }
-addEventListener('popstate', () => { if (playerOpen) cleanupVideo(); });
+/* Il tasto Indietro di Android non deve far uscire dall'app (con la schermata fissata porterebbe alla home del tablet).
+   Si tiene sempre una voce "sentinella" nella cronologia: Indietro la consuma e la si rimette subito.
+   Chrome salta le voci aggiunte senza un tocco dell'utente, perciò la si rimette anche a ogni tocco. */
+const pushGuard = () => { try { if (!history.state) history.pushState({ guard: true }, ''); } catch { } };
+addEventListener('popstate', () => { if (playerOpen) cleanupVideo(); pushGuard(); });
+addEventListener('pointerup', pushGuard, true);
+addEventListener('touchend', pushGuard, true);
+addEventListener('load', pushGuard);
 $('#pback').addEventListener('click', closeVideo);
 
 /* ---------- persistenza (IndexedDB) ---------- */
@@ -696,7 +703,7 @@ async function updateApp() {
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js?v=1.0.1')
+    navigator.serviceWorker.register('./service-worker.js?v=1.0.2')
       .then(reg => setInterval(() => reg.update().catch(() => { }), 60000))
       .catch(err => console.error('Service worker non registrato:', err));
   });
