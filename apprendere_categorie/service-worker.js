@@ -6,7 +6,7 @@
 // Tutte le cache dell'app iniziano con PREFISSO: sullo stesso indirizzo ci sono altre app,
 // e le loro cache non vanno toccate.
 const PREFISSO = 'apprendere_categorie_';
-const CACHE_NAME = `${PREFISSO}v1.0.3`;
+const CACHE_NAME = `${PREFISSO}v1.0.4`;
 const URLS_TO_CACHE = [
   './',
   './index.html',
