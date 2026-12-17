@@ -191,13 +191,18 @@ function cleanupVideo() {
   $('#pbox').replaceChildren(); $('#player').hidden = true;
 }
 /* Il tasto Indietro di Android non deve far uscire dall'app (con la schermata fissata porterebbe alla home del tablet).
-   Si tiene sempre una voce "sentinella" nella cronologia: Indietro la consuma e la si rimette subito.
-   Chrome salta le voci aggiunte senza un tocco dell'utente, perciò la si rimette anche a ogni tocco. */
-const pushGuard = () => { try { if (!history.state) history.pushState({ guard: true }, ''); } catch { } };
-addEventListener('popstate', () => { if (playerOpen) cleanupVideo(); pushGuard(); });
-addEventListener('pointerup', pushGuard, true);
-addEventListener('touchend', pushGuard, true);
-addEventListener('load', pushGuard);
+   Si tengono sempre diverse voci "sentinella" nella cronologia: ogni Indietro ne consuma una e la si rimette.
+   Chrome salta le voci aggiunte senza un tocco dell'utente, perciò si riempiono a ogni tocco sullo schermo. */
+const GUARDIE = 8; let guardie = 0;
+function riempiGuardie() {
+  if (playerOpen) return;
+  try { while (guardie < GUARDIE) { history.pushState({ guard: true }, ''); guardie++; } } catch { }
+}
+addEventListener('popstate', () => { if (playerOpen) cleanupVideo(); else guardie = Math.max(0, guardie - 1); riempiGuardie(); });
+addEventListener('pointerup', riempiGuardie, true);
+addEventListener('touchend', riempiGuardie, true);
+addEventListener('click', riempiGuardie, true);
+addEventListener('load', riempiGuardie);
 $('#pback').addEventListener('click', closeVideo);
 
 /* ---------- persistenza (IndexedDB) ---------- */
@@ -640,6 +645,7 @@ function openMenu() {
     voce('📥 Importa dati', importData),
     voce('📱 Installa l\'app', installApp),
     voce('🔄 Aggiorna App', updateApp),
+    h('div', { style: 'font-size:.8rem;color:#6b7280' }, 'Versione 1.0.5'),
     h('div', { class: 'foot' }, h('button', { type: 'button', onclick: closeDialog }, 'Chiudi'))
   ]);
 }
@@ -703,7 +709,7 @@ async function updateApp() {
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js?v=1.0.2')
+    navigator.serviceWorker.register('./service-worker.js?v=1.0.3')
       .then(reg => setInterval(() => reg.update().catch(() => { }), 60000))
       .catch(err => console.error('Service worker non registrato:', err));
   });
