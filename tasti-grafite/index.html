@@ -10,9 +10,9 @@
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--plane:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink-2:#c3c2b7;--grid:#2c2c2a;--axis:#898781;--serie:#5a9fec;--soglia:#f08058;--ok:#35b535}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--plane);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1280px;margin:0 auto;padding:24px 16px 40px}
+main{padding:14px 20px;display:flex;flex-direction:column;gap:12px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-h1{font-size:26px;margin:0}h2{font-size:20px;margin:32px 0 6px}
+h1{font-size:26px;margin:0}h2{font-size:18px;margin:0}
 p{margin:6px 0}.nota{color:var(--ink-2);font-size:15px}.male{color:var(--soglia);font-weight:600}
 button,select,input[type=text]{font:inherit;color:var(--ink)}
 button{padding:8px 16px;border-radius:999px;border:1px solid var(--axis);background:transparent;cursor:pointer}
@@ -20,8 +20,8 @@ button:disabled{opacity:.45;cursor:default}
 button.forte{background:var(--serie);border-color:var(--serie);color:#fff;font-weight:600}
 select,input[type=text]{padding:8px 12px;border-radius:10px;border:1px solid var(--axis);background:var(--surface)}
 :focus-visible{outline:2px solid var(--serie);outline-offset:3px}
-.comandi{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:14px}
-#colonne{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+.comandi{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#colonne{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 @media(max-width:1000px){#colonne{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#colonne{grid-template-columns:1fr}}
 .tasto{background:var(--surface);border:1px solid var(--grid);border-radius:12px;padding:14px;min-width:0}
@@ -33,12 +33,22 @@ select,input[type=text]{padding:8px 12px;border-radius:10px;border:1px solid var
 .stato{border-radius:8px;padding:4px 12px;border:1px solid var(--grid);font-weight:600}
 .stato.si{background:var(--ok);border-color:var(--ok);color:#fff}
 canvas{display:block;width:100%;height:220px}
+.pin{font-size:15px;font-weight:400;color:var(--ink-2)}
 .soglia{display:flex;justify-content:space-between;font-weight:600;margin-top:10px}.soglia output{color:var(--soglia);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--soglia);cursor:pointer}
 .estremi{display:flex;justify-content:space-between}
-.tasto select{width:100%}
-.video{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.video input{flex:1 1 320px}
-#esitoVideo{min-height:1.5em}
+.manda{display:flex;align-items:center;gap:10px;margin-top:8px}.manda select{flex:1;min-width:0}
+.video{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.video input{flex:1 1 320px}
+#esitoVideo{margin:0}#esitoVideo:empty{display:none}
+dialog{max-width:640px;border:1px solid var(--grid);border-radius:14px;padding:22px;background:var(--surface);color:var(--ink)}dialog::backdrop{background:#0008}
+dialog h2{margin-bottom:8px}dialog li{margin:8px 0}
+/* finestra abbastanza grande: tutto in una schermata, i grafici prendono lo spazio che resta */
+@media(min-width:1001px) and (min-height:540px){
+  main{height:100vh;height:100dvh}
+  #colonne{flex:1;min-height:0}
+  .tasto,.tasto .corpo{display:flex;flex-direction:column;min-height:0}.tasto .corpo{flex:1}
+  .tasto canvas{flex:1 1 0;height:0;min-height:0}
+}
 #popup{position:fixed;inset:0;z-index:10;background:#000;display:flex;flex-direction:column;visibility:hidden;opacity:0;pointer-events:none;outline:none}
 #popup.aperto{visibility:visible;opacity:1;pointer-events:auto}
 body.video-aperto{overflow:hidden}
@@ -49,7 +59,7 @@ body.video-aperto{overflow:hidden}
 </head>
 <body><main>
 <header><h1>Taratura dei tasti in grafite</h1>
-  <div class="comandi" style="margin:0"><span id="rete" role="status"></span><button id="connetti" class="forte" type="button">Connetti</button></div></header>
+  <div class="comandi" style="margin:0"><span id="rete" role="status"></span><button id="come" type="button">Come si usa</button><button id="connetti" class="forte" type="button">Connetti</button></div></header>
 <p class="nota" id="aiuto">Collega la scheda con il cavo USB, premi «Connetti» e scegli la porta. La prossima volta si collega da sola. Mentre la colleghi non toccare la grafite.</p>
 
 <div id="colonne"></div>
@@ -60,17 +70,21 @@ body.video-aperto{overflow:hidden}
   <label><input id="suono" type="checkbox"> suono a ogni tocco</label>
   <span id="esito" role="status"></span>
 </div>
-<p class="nota">Quando la curva blu supera la linea arancione, il tasto scatta. Il numero dice di quanto cambia il sensore rispetto al riposo. Finché questa pagina è collegata, la scheda non manda tasti al computer.</p>
-
-<h2>Prova con un video</h2>
-<p class="nota">Il video va finché tocchi il tasto e si ferma quando lo lasci. Con la scheda collegata a questa pagina decide il tasto scelto qui sotto. Se premi «Scollega», la prova usa il tasto vero della tastiera, come farà la tua app.</p>
 <form class="video" id="fv">
+  <h2>Prova con un video</h2>
   <input id="link" type="text" inputmode="url" autocomplete="off" aria-label="Link del video di YouTube" placeholder="Incolla qui il link di YouTube">
   <select id="quale" aria-label="Tasto per il video"></select>
   <button class="forte" type="submit">Vai al video</button>
 </form>
 <p id="esitoVideo" class="nota" role="status"></p>
 </main>
+<dialog id="guida" aria-labelledby="gt"><h2 id="gt">Come si usa</h2><ol>
+  <li>Collega la scheda con il cavo USB <b>senza toccare la grafite</b>, premi «Connetti» e scegli la porta. La volta dopo si collega da sola.</li>
+  <li>Tocca il tasto: quando la curva blu supera la linea arancione, il tasto scatta. La percentuale dice di quanto cambia il sensore rispetto al riposo.</li>
+  <li>Sposta la soglia finché scatta solo quando vuoi tu, poi premi «Salva nella scheda»: resta in memoria anche senza corrente.</li>
+  <li>Per la prova incolla un link di YouTube: il video va finché tocchi e si ferma quando lasci.</li>
+  <li>Finché la pagina è collegata, la scheda non manda tasti al computer. Per usarla con la tua app premi «Scollega» o chiudi la pagina. Anche la prova con il video, da scollegata, usa il tasto vero della tastiera.</li>
+</ol><form method="dialog"><button class="forte">Ho capito</button></form></dialog>
 <div id="popup" role="region" aria-label="Video" aria-hidden="true" tabindex="-1">
   <div class="barra"><span id="cosa" role="status"></span><button id="torna" type="button">Torna alla taratura</button></div>
   <div id="schermo"><div id="yt"></div></div>
@@ -87,14 +101,13 @@ let port = null, scrittore = null, pronta = false, salvata = true, ultimoDato = 
 // ---- colonne ----
 T.forEach((t, i) => {
   const d = document.createElement('section'); d.className = 'tasto'; const n = i + 1;
-  d.innerHTML = `<h3>TASTO ${n}<label><input type="checkbox" class="att"> attivo</label></h3><div class="corpo">
+  d.innerHTML = `<h3><span>TASTO ${n} <span class="pin"></span></span><label><input type="checkbox" class="att"> attivo</label></h3><div class="corpo">
     <div class="valori"><div><span class="nota">Tocco</span><b class="ora">–</b></div><div><span class="nota">Scatti</span><b class="conta">0</b></div><span class="stato">no</span></div>
     <canvas role="img" aria-label="Grafico del TASTO ${n} negli ultimi 10 secondi, con la linea della soglia"></canvas>
     <label class="soglia" for="s${n}"><span>Soglia</span><output></output></label>
     <input type="range" id="s${n}" min="1" max="70" step="0.5">
     <div class="estremi nota"><span>basta sfiorare</span><span>tocco pieno</span></div>
-    <p><label class="nota" for="k${n}">Tasto mandato al computer</label><select id="k${n}"></select></p></div>
-    <p class="nota pin"></p>`;
+    <div class="manda"><label class="nota" for="k${n}">Manda</label><select id="k${n}" title="Tasto mandato al computer"></select></div></div>`;
   const q = c => d.querySelector(c);
   t.el = {d, att: q('.att'), ora: q('.ora'), conta: q('.conta'), stato: q('.stato'), c: q('canvas'), out: q('output'), s: q('input[type=range]'), k: q('select'), pin: q('.pin')};
   for (const c in TASTI) t.el.k.add(new Option(TASTI[c][0], c));
@@ -110,7 +123,7 @@ function mostraTasto(t) {
   if (document.activeElement !== e.s) { e.s.max = Math.max(70, pc); e.s.value = pc; }
   e.out.textContent = pc.toLocaleString('it') + '%';
   if (!TASTI[t.codice]) { TASTI[t.codice] = ['Altro (' + t.codice + ')', '']; e.k.add(new Option(TASTI[t.codice][0], t.codice)); }
-  e.k.value = t.codice; e.pin.textContent = t.pin ? 'Filo al pin ' + t.pin : '';
+  e.k.value = t.codice; e.pin.textContent = t.pin ? '· pin ' + t.pin : '';
   e.s.disabled = e.k.disabled = !t.attivo || !pronta; e.att.disabled = !pronta;
 }
 // Un comando per tasto alla volta: trascinando il cursore parte solo l'ultimo valore.
@@ -182,6 +195,7 @@ function aggiornaComandi() {
   $('connetti').textContent = port ? 'Scollega' : 'Connetti'; $('connetti').classList.toggle('forte', !port);
   $('salva').disabled = $('zero').disabled = !pronta; $('aiuto').hidden = pronta; T.forEach(mostraTasto);
 }
+$('come').onclick = () => $('guida').showModal();
 $('connetti').onclick = async () => {
   if (port) return scollega();
   let p; try { p = await navigator.serial.requestPort({filters: FILTRI}); } catch { return; }   // annullato
