@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Tasti in grafite: taratura e prova</title>
+<style>
+:root{color-scheme:light;--plane:#f9f9f7;--surface:#fff;--ink:#0b0b0b;--ink-2:#52514e;--grid:#e1e0d9;--axis:#8b8a84;--serie:#2a78d6;--soglia:#c4512d;--ok:#0a7d0a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--plane:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink-2:#c3c2b7;--grid:#2c2c2a;--axis:#898781;--serie:#5a9fec;--soglia:#f08058;--ok:#35b535}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1280px;margin:0 auto;padding:24px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:26px;margin:0}h2{font-size:20px;margin:32px 0 6px}
+p{margin:6px 0}.nota{color:var(--ink-2);font-size:15px}.male{color:var(--soglia);font-weight:600}
+button,select,input[type=text]{font:inherit;color:var(--ink)}
+button{padding:8px 16px;border-radius:999px;border:1px solid var(--axis);background:transparent;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.forte{background:var(--serie);border-color:var(--serie);color:#fff;font-weight:600}
+select,input[type=text]{padding:8px 12px;border-radius:10px;border:1px solid var(--axis);background:var(--surface)}
+:focus-visible{outline:2px solid var(--serie);outline-offset:3px}
+.comandi{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:14px}
+#colonne{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+@media(max-width:1000px){#colonne{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#colonne{grid-template-columns:1fr}}
+.tasto{background:var(--surface);border:1px solid var(--grid);border-radius:12px;padding:14px;min-width:0}
+.tasto h3{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tasto h3 label{font-size:15px;font-weight:400;display:flex;gap:6px;align-items:center}
+.tasto .corpo{transition:opacity .15s}.tasto.spento .corpo{opacity:.35}
+.valori{display:flex;justify-content:space-between;align-items:flex-end;margin:8px 0}
+.valori b{display:block;font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stato{border-radius:8px;padding:4px 12px;border:1px solid var(--grid);font-weight:600}
+.stato.si{background:var(--ok);border-color:var(--ok);color:#fff}
+canvas{display:block;width:100%;height:220px}
+.soglia{display:flex;justify-content:space-between;font-weight:600;margin-top:10px}.soglia output{color:var(--soglia);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--soglia);cursor:pointer}
+.estremi{display:flex;justify-content:space-between}
+.tasto select{width:100%}
+.video{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.video input{flex:1 1 320px}
+#esitoVideo{min-height:1.5em}
+#popup{position:fixed;inset:0;z-index:10;background:#000;display:flex;flex-direction:column;visibility:hidden;opacity:0;pointer-events:none;outline:none}
+#popup.aperto{visibility:visible;opacity:1;pointer-events:auto}
+body.video-aperto{overflow:hidden}
+#popup .barra{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;color:#fff;font-size:20px}
+#popup .barra button{color:#fff;border-color:#fff}
+#schermo{flex:1;min-height:0}#schermo iframe,#schermo>div{width:100%;height:100%;border:0;display:block}
+</style>
+</head>
+<body><main>
+<header><h1>Taratura dei tasti in grafite</h1>
+  <div class="comandi" style="margin:0"><span id="rete" role="status"></span><button id="connetti" class="forte" type="button">Connetti</button></div></header>
+<p class="nota" id="aiuto">Collega la scheda con il cavo USB, premi «Connetti» e scegli la porta. La prossima volta si collega da sola. Mentre la colleghi non toccare la grafite.</p>
+
+<div id="colonne"></div>
+<div class="comandi">
+  <button id="salva" class="forte" type="button" disabled>Salva nella scheda</button>
+  <button id="zero" type="button" disabled>Azzera (senza toccare)</button>
+  <button id="pulisci" type="button">Ricomincia i conteggi</button>
+  <label><input id="suono" type="checkbox"> suono a ogni tocco</label>
+  <span id="esito" role="status"></span>
+</div>
+<p class="nota">Quando la curva blu supera la linea arancione, il tasto scatta. Il numero dice di quanto cambia il sensore rispetto al riposo. Finché questa pagina è collegata, la scheda non manda tasti al computer.</p>
+
+<h2>Prova con un video</h2>
+<p class="nota">Il video va finché tocchi il tasto e si ferma quando lo lasci. Con la scheda collegata a questa pagina decide il tasto scelto qui sotto. Se premi «Scollega», la prova usa il tasto vero della tastiera, come farà la tua app.</p>
+<form class="video" id="fv">
+  <input id="link" type="text" inputmode="url" autocomplete="off" aria-label="Link del video di YouTube" placeholder="Incolla qui il link di YouTube">
+  <select id="quale" aria-label="Tasto per il video"></select>
+  <button class="forte" type="submit">Vai al video</button>
+</form>
+<p id="esitoVideo" class="nota" role="status"></p>
+</main>
+<div id="popup" role="region" aria-label="Video" aria-hidden="true" tabindex="-1">
+  <div class="barra"><span id="cosa" role="status"></span><button id="torna" type="button">Torna alla taratura</button></div>
+  <div id="schermo"><div id="yt"></div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const N = 4, FINESTRA_MS = 10000;
+// codice HID -> nome e tasto come lo vede il browser
+const TASTI = {44: ['Spazio', 'Space'], 40: ['Invio', 'Enter'], 80: ['Freccia sinistra', 'ArrowLeft'], 79: ['Freccia destra', 'ArrowRight'],
+  82: ['Freccia su', 'ArrowUp'], 81: ['Freccia giù', 'ArrowDown'], 30: ['1', 'Digit1'], 31: ['2', 'Digit2'], 32: ['3', 'Digit3'], 33: ['4', 'Digit4']};
+const T = [...Array(N)].map((_, i) => ({attivo: i ? 0 : 1, soglia10: 120, codice: [44, 40, 80, 79][i], premuto: false, tocco: null, conta: 0, buf: []}));
+let port = null, scrittore = null, pronta = false, salvata = true, ultimoDato = 0, audio = null, chiudo = false, verso = -1;   // verso: la S3 sale quando si tocca, la ESP32 classica scende
+
+// ---- colonne ----
+T.forEach((t, i) => {
+  const d = document.createElement('section'); d.className = 'tasto'; const n = i + 1;
+  d.innerHTML = `<h3>TASTO ${n}<label><input type="checkbox" class="att"> attivo</label></h3><div class="corpo">
+    <div class="valori"><div><span class="nota">Tocco</span><b class="ora">–</b></div><div><span class="nota">Scatti</span><b class="conta">0</b></div><span class="stato">no</span></div>
+    <canvas role="img" aria-label="Grafico del TASTO ${n} negli ultimi 10 secondi, con la linea della soglia"></canvas>
+    <label class="soglia" for="s${n}"><span>Soglia</span><output></output></label>
+    <input type="range" id="s${n}" min="1" max="70" step="0.5">
+    <div class="estremi nota"><span>basta sfiorare</span><span>tocco pieno</span></div>
+    <p><label class="nota" for="k${n}">Tasto mandato al computer</label><select id="k${n}"></select></p></div>
+    <p class="nota pin"></p>`;
+  const q = c => d.querySelector(c);
+  t.el = {d, att: q('.att'), ora: q('.ora'), conta: q('.conta'), stato: q('.stato'), c: q('canvas'), out: q('output'), s: q('input[type=range]'), k: q('select'), pin: q('.pin')};
+  for (const c in TASTI) t.el.k.add(new Option(TASTI[c][0], c));
+  t.el.s.oninput = () => { t.soglia10 = Math.round(t.el.s.value * 10); cambia(i); };
+  t.el.att.onchange = () => { t.attivo = +t.el.att.checked; t.buf = []; cambia(i); };
+  t.el.k.onchange = () => { t.codice = +t.el.k.value; cambia(i); };
+  $('colonne').append(d); $('quale').add(new Option('TASTO ' + n, i));
+  mostraTasto(t);
+});
+function mostraTasto(t) {
+  const e = t.el, pc = t.soglia10 / 10;
+  e.att.checked = !!t.attivo; e.d.classList.toggle('spento', !t.attivo);
+  if (document.activeElement !== e.s) { e.s.max = Math.max(70, pc); e.s.value = pc; }
+  e.out.textContent = pc.toLocaleString('it') + '%';
+  if (!TASTI[t.codice]) { TASTI[t.codice] = ['Altro (' + t.codice + ')', '']; e.k.add(new Option(TASTI[t.codice][0], t.codice)); }
+  e.k.value = t.codice; e.pin.textContent = t.pin ? 'Filo al pin ' + t.pin : '';
+  e.s.disabled = e.k.disabled = !t.attivo || !pronta; e.att.disabled = !pronta;
+}
+// Un comando per tasto alla volta: trascinando il cursore parte solo l'ultimo valore.
+const daMandare = new Set(); let timer = 0;
+function cambia(i) { mostraTasto(T[i]); salvata = false; esito('Modifiche non ancora salvate'); daMandare.add(i); timer = timer || setTimeout(svuota, 80); }
+function svuota() { clearTimeout(timer); timer = 0; const v = []; for (const i of daMandare) v.push(manda(`SET ${i + 1} ${T[i].attivo} ${T[i].soglia10} ${T[i].codice}`)); daMandare.clear(); return Promise.all(v); }
+function esito(t, male) { $('esito').textContent = t; $('esito').classList.toggle('male', !!male); }
+function rete(t, male) { $('rete').textContent = t; $('rete').classList.toggle('male', !!male); }
+
+// ---- porta USB ----
+const FILTRI = [0x303a, 0x10c4, 0x1a86, 0x0403].map(usbVendorId => ({usbVendorId}));   // S3, CP210x, CH340, FTDI
+const enc = new TextEncoder();
+async function manda(r) { if (scrittore) try { await scrittore.write(enc.encode(r + '\n')); } catch {} }
+let attesaRisposta = 0;
+async function collega(p) {
+  if (port) return;
+  port = p; chiudo = false; rete('Mi collego…'); let lettore = null, battito = 0, scaduto = false;
+  try {
+    await p.open({baudRate: 115200});
+    const s3 = p.getInfo().usbVendorId === 0x303a;            // la S3 parla solo se la pagina si dichiara presente
+    await p.setSignals({dataTerminalReady: s3, requestToSend: s3});
+    scrittore = p.writable.getWriter(); lettore = p.readable.getReader();
+    manda('\nP'); battito = setInterval(() => manda(pronta ? 'P' : 'P\n?'), 500);
+    attesaRisposta = setTimeout(() => { if (!pronta) { scaduto = true; lettore.cancel().catch(() => {}); } }, 8000);
+    p.lettore = lettore;
+    const dec = new TextDecoder(); let resto = '';
+    for (;;) {
+      const {value, done} = await lettore.read(); if (done) break;
+      const righe = (resto + dec.decode(value, {stream: true})).split('\n'); resto = righe.pop().slice(-2000);
+      for (const r of righe) ricevi(r.trim());
+    }
+    if (scaduto) rete('Questa porta non risponde: la scheda non ha il programma dei tasti, oppure hai scelto un’altra porta.', true);
+    else rete('Scollegata');
+  } catch (e) {
+    if (e.name === 'InvalidStateError' || (e.name === 'NetworkError' && !pronta)) rete('La porta è occupata da un altro programma: chiudi Arduino IDE o Thonny e riprova.', true);
+    else rete('Scheda scollegata: ricollega il cavo.', true);
+  }
+  clearInterval(battito); clearTimeout(attesaRisposta);
+  try { lettore?.releaseLock(); } catch {} try { scrittore?.releaseLock(); } catch {}
+  try { await p.close(); } catch {}
+  port = scrittore = null; pronta = false; T.forEach(t => { t.premuto = false; t.tocco = null; t.buf = []; }); aggiornaComandi();
+  if (!salvata) { salvata = true; esito('Le modifiche non salvate sono state annullate', true); }
+}
+async function scollega() { chiudo = true; await svuota(); port?.lettore?.cancel().catch(() => {}); }
+function ricevi(r) {
+  if (r.startsWith('C {')) {
+    let c; try { c = JSON.parse(r.slice(2)); } catch { return; }
+    if (c.nome !== 'tasti-grafite') return;
+    const prima = !pronta; pronta = true; clearTimeout(attesaRisposta);
+    c.tasti.forEach((k, i) => { if (T[i] && !daMandare.has(i)) Object.assign(T[i], k); });
+    salvata = c.salvata; verso = c.chip === 'ESP32-S3' ? 1 : -1; rete('Collegata: ' + c.chip); aggiornaComandi();
+    if (c.sensore === false) esito('Il sensore della scheda non è partito: stacca e riattacca il cavo.', true);
+    else if (prima) esito('');
+  } else if (r.startsWith('D ') && pronta) {
+    const v = r.slice(2).split(' ').map(Number); if (v.length !== N * 3 || v.some(isNaN)) return;
+    ultimoDato = Date.now();
+    T.forEach((t, i) => {
+      const [lettura, riposo, giu] = v.slice(i * 3, i * 3 + 3), scatto = giu && !t.premuto;
+      t.tocco = riposo ? Math.max(0, verso * (lettura - riposo) / riposo * 100) : 0;
+      t.premuto = !!giu; if (scatto) { t.conta++; bip(i); }
+      t.buf.push({t: ultimoDato, v: t.tocco, x: scatto});
+      while (t.buf.length && ultimoDato - t.buf[0].t > FINESTRA_MS) t.buf.shift();
+    });
+  } else if (r === 'OK SALVA') esito('Salvato: la scheda lo ricorda anche staccata');
+  else if (r === 'OK ZERO') esito('Azzerato');
+  else if (r.startsWith('ERR')) esito('La scheda ha risposto con un errore: ' + r.slice(4), true);
+}
+function aggiornaComandi() {
+  $('connetti').textContent = port ? 'Scollega' : 'Connetti'; $('connetti').classList.toggle('forte', !port);
+  $('salva').disabled = $('zero').disabled = !pronta; $('aiuto').hidden = pronta; T.forEach(mostraTasto);
+}
+$('connetti').onclick = async () => {
+  if (port) return scollega();
+  let p; try { p = await navigator.serial.requestPort({filters: FILTRI}); } catch { return; }   // annullato
+  collega(p).then(aggiornaComandi); aggiornaComandi();
+};
+$('salva').onclick = async () => { esito('Salvo…'); await svuota(); manda('SALVA'); };
+$('zero').onclick = () => { esito('Non toccare…'); manda('ZERO'); };
+$('pulisci').onclick = () => T.forEach(t => { t.conta = 0; });
+$('suono').onchange = () => { audio = audio || new AudioContext(); audio.resume(); };
+function bip(i) {
+  if (!$('suono').checked || !audio) return;
+  const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
+  o.frequency.value = [523, 659, 784, 1047][i]; v.gain.setValueAtTime(.2, t); v.gain.exponentialRampToValueAtTime(.001, t + .12);
+  o.connect(v).connect(audio.destination); o.start(t); o.stop(t + .13);
+}
+if ('serial' in navigator) {
+  const daSola = async () => { if (!port && !chiudo) { const p = (await navigator.serial.getPorts())[0]; if (p) collega(p).then(aggiornaComandi); } };
+  navigator.serial.addEventListener('connect', () => { chiudo = false; setTimeout(daSola, 300); });
+  daSola();
+} else { $('connetti').disabled = true; rete('Questo browser non può usare la porta USB: apri la pagina con Chrome o Edge.', true); }
+addEventListener('beforeunload', e => { if (!salvata) e.preventDefault(); });
+
+// ---- video ----
+const RILASCIO_MS = 200;                       // un distacco più breve di così non ferma il video
+let yt = null, ytPronto = false, voglio = false, inVideo = false, attesa = false, attuale = '', lasciatoDa = 0, partenza = 0, giu = false;
+try { $('link').value = localStorage.getItem('video') || ''; } catch {}
+const scelto = () => T[+$('quale').value];
+const toccato = () => pronta ? scelto().premuto && Date.now() - ultimoDato < 1500 : giu;
+function esitoVideo(t, male) { $('esitoVideo').textContent = t; $('esitoVideo').classList.toggle('male', !!male); }
+function leggiLink(t) {                        // -> {id, inizio} oppure null
+  t = t.trim();
+  if (/^[\w-]{11}$/.test(t)) return {id: t, inizio: 0};
+  let u; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch { return null; }
+  const host = u.hostname.replace(/^(www|m|music)\./, ''), parti = u.pathname.split('/').filter(Boolean);
+  let id = null;
+  if (host === 'youtu.be') id = parti[0];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') id = u.searchParams.get('v') || (/^(shorts|embed|live|v)$/.test(parti[0]) ? parti[1] : null);
+  if (!/^[\w-]{11}$/.test(id || '')) return null;
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(u.searchParams.get('t') || u.searchParams.get('start') || '') || [];
+  return {id, inizio: (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)};
+}
+let caricaApi = null;
+function api() {
+  return caricaApi = caricaApi || new Promise((ok, no) => {
+    window.onYouTubeIframeAPIReady = ok;
+    const e = document.createElement('script'); e.src = 'https://www.youtube.com/iframe_api';
+    e.onerror = () => { caricaApi = null; e.remove(); no(); }; document.head.append(e);
+  });
+}
+const ERRORI = {2: 'Il link non è valido.', 100: 'Il video non esiste più o è privato.',
+  101: 'Questo video non si può aprire qui: il link è sbagliato oppure chi l’ha pubblicato lo permette solo su YouTube. Scegline un altro.'};
+ERRORI[150] = ERRORI[101];
+$('fv').onsubmit = async e => {                // questo clic serve anche al browser, per far partire il video con l'audio
+  e.preventDefault();
+  if (location.protocol === 'file:') return esitoVideo('Per la prova del video apri la pagina con il file «avvia», non con un doppio clic su index.html.', true);
+  if (!scelto().attivo) return esitoVideo('Il tasto scelto non è attivo: attivalo nella sua colonna.', true);
+  const v = leggiLink($('link').value);
+  if (!v) return esitoVideo('Non riconosco questo link: copialo dalla barra di YouTube o da «Condividi».', true);
+  try { localStorage.setItem('video', $('link').value.trim()); } catch {}
+  esitoVideo('Preparo il video…');
+  try { await api(); } catch { return esitoVideo('Non riesco a collegarmi a YouTube: controlla Internet.', true); }
+  esitoVideo('');
+  const chiave = v.id + '@' + v.inizio, stesso = chiave === attuale;
+  attuale = chiave;
+  if (!inVideo) location.hash = 'video';       // il tasto Indietro del browser riporta alla taratura
+  mostra(true);
+  if (yt && (ytPronto || stesso)) { if (!stesso) yt.cueVideoById({videoId: v.id, startSeconds: v.inizio}); return; }
+  if (yt) { yt.destroy(); yt = null; }
+  yt = new YT.Player('yt', {videoId: v.id, width: '100%', height: '100%',
+    playerVars: {start: v.inizio, rel: 0, playsinline: 1, disablekb: 1, origin: location.origin},
+    events: {
+      onReady: () => { ytPronto = true; },
+      onStateChange: ev => { if (ev.data === 1) { partenza = 0; if (!voglio) yt.pauseVideo(); } },
+      onError: ev => { attuale = ''; torna(); esitoVideo(ERRORI[ev.data] || 'YouTube non riesce ad aprire questo video (errore ' + ev.data + ').', true); }
+    }});
+};
+function invito() { return pronta ? 'Tocca il TASTO ' + (+$('quale').value + 1) + ' per far andare il video' : 'Scheda scollegata dalla pagina: vale il tasto «' + TASTI[scelto().codice][0] + '» della tastiera'; }
+function mostra(video) {
+  inVideo = video; voglio = giu = false; partenza = 0;
+  attesa = toccato();                          // se il dito è già giù, si parte dal prossimo tocco
+  if (ytPronto) yt.pauseVideo();
+  document.body.classList.toggle('video-aperto', video); document.querySelector('main').inert = video;
+  $('popup').classList.toggle('aperto', video); $('popup').setAttribute('aria-hidden', String(!video));
+  $('cosa').textContent = invito();
+  (video ? $('popup') : $('link')).focus({preventScroll: true});
+}
+function torna() { if (inVideo) history.back(); }
+$('torna').onclick = torna;
+for (const tipo of ['keydown', 'keyup']) addEventListener(tipo, e => {
+  if (!inVideo) return;
+  if (e.key === 'Escape') { if (tipo === 'keydown') torna(); return; }
+  if (e.code !== TASTI[scelto().codice][1]) return;
+  e.preventDefault(); if (!e.repeat) giu = tipo === 'keydown';     // il tasto non deve premere «Torna alla taratura»
+}, true);
+addEventListener('blur', () => {               // se si clicca dentro il video la tastiera va a YouTube: la riprendo
+  giu = false; if (inVideo) setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') $('popup').focus({preventScroll: true}); }, 50);
+});
+addEventListener('hashchange', () => {
+  if (location.hash !== '#video') { if (inVideo) mostra(false); }
+  else if (!inVideo) attuale ? mostra(true) : history.replaceState(null, '', location.pathname);
+});
+if (location.hash === '#video') history.replaceState(null, '', location.pathname);
+setInterval(() => {
+  if (!ytPronto || !inVideo) return;
+  const ora = Date.now(), tocca = toccato();
+  if (tocca) lasciatoDa = 0; else { lasciatoDa = lasciatoDa || ora; attesa = false; }
+  if (tocca && !voglio && !attesa) { voglio = true; partenza = ora; yt.playVideo(); $('cosa').textContent = 'In onda'; }
+  else if (!tocca && voglio && ora - lasciatoDa >= RILASCIO_MS) { voglio = false; partenza = 0; yt.pauseVideo(); $('cosa').textContent = 'In pausa: tocca per continuare'; }
+  if (voglio && partenza && ora - partenza > 6000) $('cosa').textContent = 'Il video non parte: torna alla taratura e premi di nuovo «Vai al video»';
+}, 30);
+
+// ---- grafici ----
+function disegna() {
+  requestAnimationFrame(disegna); if (inVideo) return;
+  const adesso = Date.now(), vivo = pronta && adesso - ultimoDato < 2000, col = getComputedStyle(document.documentElement), v = n => col.getPropertyValue(n);
+  for (const t of T) {
+    const e = t.el, si = vivo && t.premuto, pc = t.soglia10 / 10;
+    e.ora.textContent = vivo && t.attivo ? Math.round(t.tocco) + '%' : '–'; e.conta.textContent = t.conta;
+    e.stato.textContent = si ? 'SÌ' : 'no'; e.stato.classList.toggle('si', si);
+    const c = e.c, k = devicePixelRatio || 1, L = c.clientWidth, H = c.clientHeight;
+    if (c.width !== Math.round(L * k)) c.width = Math.round(L * k);
+    if (c.height !== Math.round(H * k)) c.height = Math.round(H * k);
+    const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, L, H);
+    const sx = 38, dx = L - 6, su = 12, basso = H - 22, cima = Math.max(80, pc * 1.1, ...t.buf.map(b => b.v * 1.05)), passo = cima > 200 ? 100 : 20;
+    const y = p => basso - p / cima * (basso - su), px = q => dx - (adesso - q) / FINESTRA_MS * (dx - sx);
+    x.font = '13px system-ui,sans-serif'; x.lineWidth = 1; x.strokeStyle = v('--grid'); x.fillStyle = v('--ink-2'); x.textAlign = 'right'; x.textBaseline = 'middle';
+    for (let p = 0; p <= cima; p += passo) { x.beginPath(); x.moveTo(sx, y(p)); x.lineTo(dx, y(p)); x.stroke(); x.fillText(p + '%', sx - 5, y(p)); }
+    x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillText('10 s fa', sx, H - 4); x.textAlign = 'right'; x.fillText('adesso', dx, H - 4);
+    x.save(); x.beginPath(); x.rect(sx, 0, dx - sx, H); x.clip();
+    if (t.attivo && t.buf.length > 1) { x.beginPath(); t.buf.forEach((b, i) => i ? x.lineTo(px(b.t), y(b.v)) : x.moveTo(px(b.t), y(b.v))); x.strokeStyle = v('--serie'); x.lineWidth = 2.5; x.lineJoin = 'round'; x.stroke(); }
+    x.setLineDash([8, 5]); x.strokeStyle = v('--soglia'); x.lineWidth = 2; x.beginPath(); x.moveTo(sx, y(pc)); x.lineTo(dx, y(pc)); x.stroke(); x.setLineDash([]);
+    x.fillStyle = v('--ok'); for (const b of t.buf) if (b.x) { x.beginPath(); x.arc(px(b.t), y(pc), 5, 0, 7); x.fill(); }
+    x.restore();
+  }
+}
+disegna(); aggiornaComandi();
+</script>
+</body></html>
