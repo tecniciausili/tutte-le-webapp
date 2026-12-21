@@ -26,7 +26,7 @@ Questo repository è **autonomo**: le app si modificano direttamente qui. Non di
 | Mastertutor Windows | Nessuna cartella: l'installatore (oltre 100 MB, troppo grande per GitHub e per il sito) è una **Release** del repository `tecniciausili/mastertutor`; nell'elenco `APP` c'è una voce con `url` al posto di `cartella`. A ogni versione nuova si aggiornano `url` e `dettaglio` |
 
 Le app condividono lo stesso indirizzo (origine), quindi ognuna usa un **prefisso suo** per le chiavi
-di localStorage (`cd_`, `spl_`, `sps_`, `fm_`, `ct_`, `ce_`, `ac_`, `mt_`, `tf.`, `playerct-`) e per le cache del service worker. Nessuna app
+di localStorage (`cd_`, `spl_`, `sps_`, `fm_`, `ct_`, `ce_`, `ac_`, `mt_`, `tf.`, `playerct-`, `tg_`) e per le cache del service worker. Nessuna app
 deve chiamare `localStorage.clear()`: cancellerebbe i dati di tutte le altre.
 
 ## Frecce di navigazione

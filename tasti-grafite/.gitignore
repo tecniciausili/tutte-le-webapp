@@ -1,4 +1,5 @@
-# Online va solo la pagina. Programma della scheda, istruzioni e avvii restano sul computer.
+# Online va solo la pagina con la sua icona. Programma della scheda, istruzioni e avvii restano sul computer.
 *
 !.gitignore
 !index.html
+!icona.svg

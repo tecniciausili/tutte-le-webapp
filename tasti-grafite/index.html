@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icona.svg">
 <title>Tasti in grafite: taratura e prova</title>
 <style>
 :root{color-scheme:light;--plane:#f9f9f7;--surface:#fff;--ink:#0b0b0b;--ink-2:#52514e;--grid:#e1e0d9;--axis:#8b8a84;--serie:#2a78d6;--soglia:#c4512d;--ok:#0a7d0a}
@@ -207,7 +207,7 @@ addEventListener('beforeunload', e => { if (!salvata) e.preventDefault(); });
 // ---- video ----
 const RILASCIO_MS = 200;                       // un distacco più breve di così non ferma il video
 let yt = null, ytPronto = false, voglio = false, inVideo = false, attesa = false, attuale = '', lasciatoDa = 0, partenza = 0, giu = false;
-try { $('link').value = localStorage.getItem('video') || ''; } catch {}
+try { $('link').value = localStorage.getItem('tg_video') || ''; } catch {}
 const scelto = () => T[+$('quale').value];
 const toccato = () => pronta ? scelto().premuto && Date.now() - ultimoDato < 1500 : giu;
 function esitoVideo(t, male) { $('esitoVideo').textContent = t; $('esitoVideo').classList.toggle('male', !!male); }
@@ -240,7 +240,7 @@ $('fv').onsubmit = async e => {                // questo clic serve anche al bro
   if (!scelto().attivo) return esitoVideo('Il tasto scelto non è attivo: attivalo nella sua colonna.', true);
   const v = leggiLink($('link').value);
   if (!v) return esitoVideo('Non riconosco questo link: copialo dalla barra di YouTube o da «Condividi».', true);
-  try { localStorage.setItem('video', $('link').value.trim()); } catch {}
+  try { localStorage.setItem('tg_video', $('link').value.trim()); } catch {}
   esitoVideo('Preparo il video…');
   try { await api(); } catch { return esitoVideo('Non riesco a collegarmi a YouTube: controlla Internet.', true); }
   esitoVideo('');
