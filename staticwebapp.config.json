@@ -73,6 +73,12 @@
             }
         },
         {
+            "route": "/tasti-grafite/service-worker.js",
+            "headers": {
+                "Cache-Control": "no-cache"
+            }
+        },
+        {
             "route": "/trova-forma/service-worker.js",
             "headers": {
                 "Cache-Control": "no-cache"

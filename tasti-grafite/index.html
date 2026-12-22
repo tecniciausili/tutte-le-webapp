@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="icona.svg">
+<meta name="theme-color" content="#2a78d6">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<!-- Installazione sul computer: barra in basso (js/installa.js, uguale in tutte le app della raccolta) -->
+<script src="js/installa.js?v=2.1" data-nome="Tasti in grafite"></script>
 <title>Tasti in grafite: taratura e prova</title>
 <style>
 :root{color-scheme:light;--plane:#f9f9f7;--surface:#fff;--ink:#0b0b0b;--ink-2:#52514e;--grid:#e1e0d9;--axis:#8b8a84;--serie:#2a78d6;--soglia:#c4512d;--ok:#0a7d0a}
@@ -332,5 +337,6 @@ function disegna() {
   }
 }
 disegna(); aggiornaComandi();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('service-worker.js?v=1.0.0').catch(e => console.warn('SW', e));
 </script>
 </body></html>

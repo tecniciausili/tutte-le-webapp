@@ -1,5 +1,10 @@
-# Online va solo la pagina con la sua icona. Programma della scheda, istruzioni e avvii restano sul computer.
+# Online va solo la pagina, la sua icona e i file per installarla. Programma della scheda, istruzioni e avvii restano sul computer.
 *
 !.gitignore
 !index.html
-!icona.svg
+!manifest.json
+!service-worker.js
+!js/
+!js/installa.js
+!icons/
+!icons/*
