@@ -85,6 +85,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .vres{display:flex;flex-direction:column;gap:6px}
 .vitem{display:flex!important;gap:8px;align-items:center;text-align:left}
 .vitem img{width:110px;border-radius:6px;flex:none}
+.pgrid{flex:1;min-height:0;overflow:auto;display:grid;gap:14px;padding:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));grid-auto-rows:minmax(150px,1fr)}
+.ptile{display:flex;flex-direction:column;min-height:0;border:4px solid rgba(0,0,0,.28);border-radius:22px;overflow:hidden}
+.pname{flex:1;border:0;background:transparent;color:inherit;font:inherit;font-weight:800;font-size:clamp(1.6rem,6vmin,3.4rem);padding:12px;word-break:break-word;cursor:pointer}
+.pname:active{background:rgba(0,0,0,.08)}
+.pact{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:rgba(255,255,255,.7)}
+.pact button{flex:1;font-size:1rem;padding:10px;border-radius:10px;border:1px solid #9ca3af;background:#fff;color:#111;min-height:44px}
+.pact .dan{color:#b91c1c;border-color:#b91c1c}
+.phint{padding:10px 14px 0;color:#6b7280;font-size:.95rem}
 </style>
     <!-- Installazione sul dispositivo: barra in basso ben visibile (js/installa.js) -->
     <script src="js/installa.js?v=2.1" data-nome="Apprendere Categorie" data-colore="#2563eb"></script>
@@ -190,19 +198,7 @@ function cleanupVideo() {
   ytp = null; playerOpen = false; playerId = null;
   $('#pbox').replaceChildren(); $('#player').hidden = true;
 }
-/* Il tasto Indietro di Android non deve far uscire dall'app (con la schermata fissata porterebbe alla home del tablet).
-   Si tengono sempre diverse voci "sentinella" nella cronologia: ogni Indietro ne consuma una e la si rimette.
-   Chrome salta le voci aggiunte senza un tocco dell'utente, perciò si riempiono a ogni tocco sullo schermo. */
-const GUARDIE = 8; let guardie = 0;
-function riempiGuardie() {
-  if (playerOpen) return;
-  try { while (guardie < GUARDIE) { history.pushState({ guard: true }, ''); guardie++; } } catch { }
-}
-addEventListener('popstate', () => { if (playerOpen) cleanupVideo(); else guardie = Math.max(0, guardie - 1); riempiGuardie(); });
-addEventListener('pointerup', riempiGuardie, true);
-addEventListener('touchend', riempiGuardie, true);
-addEventListener('click', riempiGuardie, true);
-addEventListener('load', riempiGuardie);
+addEventListener('popstate', () => { if (playerOpen) cleanupVideo(); });
 $('#pback').addEventListener('click', closeVideo);
 
 /* ---------- persistenza (IndexedDB) ---------- */
@@ -210,10 +206,19 @@ const idb = {
   db: null,
   open() { return new Promise((res, rej) => { const r = indexedDB.open('apprendere-categorie', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
   get(k) { return new Promise((res, rej) => { const q = this.db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
-  set(k, v) { return new Promise((res, rej) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+  set(k, v) { return new Promise((res, rej) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+  del(k) { return new Promise((res, rej) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 };
-let saveTimer;
-function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (idb.db) idb.set('state', state).catch(console.error); }, 300); }
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; if (state && curProfile) kvSet('state:' + curProfile, state).catch(console.error); }, 300);
+}
+async function flushSave() {   // scrive subito le modifiche in sospeso (prima di cambiare utente)
+  if (!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  if (state && curProfile) { try { await kvSet('state:' + curProfile, state); } catch (e) { console.error(e); } }
+}
 
 /* ---------- modello dati ---------- */
 const emptyCell = () => ({ id: uid(), label: '', phrase: '', img: null, color: '#ffffff', action: { type: 'none', target: null }, inPhrase: true, isSubject: false });
@@ -318,6 +323,7 @@ function orderFor(g, n) {
 /* ---------- rendering ---------- */
 function render() {
   const app = $('#app'); app.replaceChildren();
+  if (view.t === 'profiles') { app.append(...profilesView()); return; }
   app.append(topbar());
   app.append(view.t === 'sentence' ? sentenceView() : gridView());
 }
@@ -348,6 +354,7 @@ function topbar() {
     h('button', { onclick: () => { g[key] = Math.min(8, g[key] + 1); ensureCells(g); save(); render(); } }, '+'));
   return h('div', { class: 'bar' },
     logo(), h('strong', { class: 'titolo' }, '⚙ Configurazione'),
+    h('button', { onclick: goProfiles }, '👤 ' + profName()),
     sel,
     h('button', { onclick: () => { const n = prompt('Nome della nuova griglia:'); if (!n) return; const ng = newGrid(n, 3, 3); state.grids[ng.id] = ng; view = { t: 'grid', id: ng.id }; save(); render(); } }, '＋ Griglia'),
     h('button', { onclick: () => { const n = prompt('Nuovo nome:', g.name); if (n) { g.name = n; save(); render(); } } }, 'Rinomina'),
@@ -602,9 +609,12 @@ function openSettings() {
   const voices = ('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('it')) : [];
   const voice = h('select', {}, h('option', { value: '' }, 'Automatica (italiano)'), voices.map(v => h('option', { value: v.voiceURI }, v.name)));
   voice.value = state.voiceURI || '';
+  const pname = h('input', { type: 'text', value: profName() });
   const ytk = h('input', { type: 'text', value: ytKey.get(), placeholder: 'facoltativa', autocomplete: 'off', spellcheck: 'false' });
   openDialog([
     h('h2', {}, 'Impostazioni'),
+    h('label', {}, 'Nome dell\'utente (profilo)', pname),
+    h('hr'),
     h('b', {}, 'Soggetto predefinito della frase'),
     h('label', {}, 'Testo', label), h('label', {}, 'Testo nella frase', phrase),
     pick.el, col.el,
@@ -620,12 +630,14 @@ function openSettings() {
     h('hr'),
     h('div', { class: 'muted' }, 'Esporta e Importa dati sono nel menu ☰.'),
     h('div', { class: 'row' },
-      h('button', { class: 'dan', type: 'button', onclick: () => { if (confirm('Ripristinare i dati di esempio? Si perde tutto.')) { state = demo(); save(); closeDialog(); goHome(); } } }, 'Reset')),
+      h('button', { class: 'dan', type: 'button', onclick: () => { if (confirm('Ripristinare i dati di esempio per questo utente? Si perde tutto.')) { state = demo(); save(); closeDialog(); goHome(); } } }, 'Reset')),
     h('div', { class: 'foot' },
       h('button', { type: 'button', onclick: closeDialog }, 'Annulla'),
       h('button', { class: 'pri', type: 'button', onclick: () => {
         state.subject = { label: label.value.trim() || 'Io', phrase: phrase.value.trim(), img: pick.get(), color: col.get() };
         ytKey.set(ytk.value.trim());
+        const pr = profiles.find(x => x.id === curProfile), pn = pname.value.trim();
+        if (pr && pn && pr.name !== pn) { pr.name = pn; saveProfiles(); }
         state.speakOnTap = speakTap.checked; state.hideBar = hideBar.checked; state.autoFs = autoFs.checked; state.rate = +rate.value; state.voiceURI = voice.value || null;
         save(); closeDialog(); render();
       } }, 'Salva'))
@@ -645,7 +657,6 @@ function openMenu() {
     voce('📥 Importa dati', importData),
     voce('📱 Installa l\'app', installApp),
     voce('🔄 Aggiorna App', updateApp),
-    h('div', { style: 'font-size:.8rem;color:#6b7280' }, 'Versione 1.0.5'),
     h('div', { class: 'foot' }, h('button', { type: 'button', onclick: closeDialog }, 'Chiudi'))
   ]);
 }
@@ -654,13 +665,13 @@ function exportData() {
   const oggi = new Date().toISOString().slice(0, 10);
   const blob = new Blob([JSON.stringify({ app: 'apprendere-categorie', ...state })], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = h('a', { href: url, download: `apprendere-categorie-dati-${oggi}.json` });
+  const a = h('a', { href: url, download: `apprendere-categorie-dati-${(profName().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '') || 'utente')}-${oggi}.json` });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function importData() {
-  if (!confirm('📥 IMPORTA DATI\n\nLe griglie del file sostituiscono TUTTE quelle di questo dispositivo.\n\nContinuare?')) return;
+  if (!confirm('📥 IMPORTA DATI\n\nLe griglie del file sostituiscono TUTTE quelle dell\'utente «' + profName() + '».\n\nContinuare?')) return;
   const inp = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' });
   inp.addEventListener('change', async () => {
     try {
@@ -668,7 +679,7 @@ function importData() {
       if (!dati || typeof dati !== 'object' || !dati.grids || !Object.keys(dati.grids).length) throw new Error('nel file non ci sono griglie');
       delete dati.app;
       state = normalize(dati);
-      if (idb.db) await idb.set('state', state);
+      await kvSet('state:' + curProfile, state);
       edit = false; goHome();
       alert(`✅ Dati importati: ${Object.keys(state.grids).length} griglie.`);
     } catch (e) { alert('❌ File non valido: ' + (e.message || e)); }
@@ -709,24 +720,124 @@ async function updateApp() {
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js?v=1.0.3')
+    navigator.serviceWorker.register('./service-worker.js?v=1.0.2')
       .then(reg => setInterval(() => reg.update().catch(() => { }), 60000))
       .catch(err => console.error('Service worker non registrato:', err));
   });
+}
+
+/* ---------- profili utente ---------- */
+let profiles = [], curProfile = null, manage = false;
+const mem = new Map();   // ripiego se IndexedDB non è disponibile
+const kvGet = async k => idb.db ? idb.get(k) : mem.get(k);
+const kvSet = async (k, v) => { if (idb.db) await idb.set(k, v); else mem.set(k, v); };
+const kvDel = async k => { if (idb.db) await idb.del(k); else mem.delete(k); };
+const saveProfiles = () => kvSet('profiles', profiles).catch(console.error);
+const profName = () => (profiles.find(x => x.id === curProfile) || {}).name || 'Utente';
+const PCOL = ['#ffd6a5', '#caffbf', '#9bf6ff', '#a0c4ff', '#ffc6ff', '#fdffb6', '#ffadad'];
+function blank() {
+  return { v: 1, home: 'home', speakOnTap: false, rate: 0.9, voiceURI: null,
+    subject: { label: 'Io', phrase: 'io', img: null, color: '#ffe5b4' }, grids: { home: newGrid('Categorie', 3, 2, 'home') } };
+}
+
+async function openProfile(id, editNow) {
+  await flushSave();
+  let st = null; try { st = await kvGet('state:' + id); } catch { }
+  const isNew = !st;
+  state = normalize(st || demo()); curProfile = id;
+  if (isNew) save();
+  stack = []; path = []; subjOverride = null; homeOrder = null; manage = false;
+  view = { t: 'grid', id: state.home };
+  edit = !!editNow || !esercizioPronto();   // profilo ancora vuoto → si apre la Configurazione
+  if (!edit && state.autoFs !== false) enterFS();
+  render();
+}
+async function goProfiles() {
+  await flushSave();
+  stopSpeech();
+  edit = false; manage = false; state = null; curProfile = null; view = { t: 'profiles' }; render();
+}
+async function newProfile() {
+  const n = (prompt('Nome del nuovo utente:') || '').trim(); if (!n) return;
+  const id = uid(); await kvSet('state:' + id, blank());
+  profiles.push({ id, name: n }); await saveProfiles(); render();
+}
+async function renameProfile(id) {
+  const p = profiles.find(x => x.id === id); if (!p) return;
+  const n = (prompt('Nuovo nome:', p.name) || '').trim(); if (!n) return;
+  p.name = n; await saveProfiles(); render();
+}
+async function copyProfile(id) {
+  const p = profiles.find(x => x.id === id); if (!p) return;
+  const n = (prompt('Nome della copia:', 'Copia di ' + p.name) || '').trim(); if (!n) return;
+  let st = null; try { st = await kvGet('state:' + id); } catch { }
+  const nid = uid(); await kvSet('state:' + nid, structuredClone(st || demo()));
+  profiles.splice(profiles.indexOf(p) + 1, 0, { id: nid, name: n }); await saveProfiles(); render();
+}
+async function deleteProfile(id) {
+  if (profiles.length < 2) return alert('Serve almeno un utente.');
+  const p = profiles.find(x => x.id === id); if (!p) return;
+  if (!confirm(`Eliminare l'utente "${p.name}" con tutte le sue griglie e i suoi video? Non si può annullare.`)) return;
+  profiles = profiles.filter(x => x.id !== id);
+  await kvDel('state:' + id); await saveProfiles(); render();
+}
+function holdGear(onFire) {   // tocco prolungato, come nella griglia
+  let timer;
+  const gear = h('button', { class: 'big gearbtn', title: 'Tieni premuto per gestire gli utenti', 'aria-label': 'Gestione utenti (tieni premuto)' }, '⚙');
+  const stop = () => { clearTimeout(timer); gear.classList.remove('pressing'); };
+  gear.addEventListener('pointerdown', e => { e.preventDefault(); gear.classList.add('pressing'); timer = setTimeout(() => { stop(); onFire(); }, 1200); });
+  ['pointerup', 'pointerleave'].forEach(ev => gear.addEventListener(ev, stop));
+  gear.addEventListener('contextmenu', e => e.preventDefault());
+  return gear;
+}
+function profilesView() {
+  const imp = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' });
+  imp.addEventListener('change', async () => {
+    const f = imp.files[0]; imp.value = ''; if (!f) return;
+    try {
+      const raw = JSON.parse(await f.text());
+      if (!raw || typeof raw !== 'object' || !raw.grids || !Object.keys(raw.grids).length) throw 0;
+      delete raw.app;
+      const n = (prompt('Nome del nuovo utente da questo file:', 'Importato') || '').trim(); if (!n) return;
+      const id = uid(); await kvSet('state:' + id, normalize(raw));
+      profiles.push({ id, name: n }); await saveProfiles(); render();
+    } catch { alert('File non valido.'); }
+  });
+  const bar = manage
+    ? h('div', { class: 'bar' }, logo(), h('strong', { class: 'titolo' }, 'Gestione utenti'), h('div', { class: 'sp' }),
+        h('button', { onclick: newProfile }, '＋ Nuovo'),
+        h('button', { onclick: () => imp.click() }, '⬆ Importa dati'), imp,
+        h('button', { class: 'on', onclick: () => { manage = false; render(); } }, '✓ Fine'))
+    : h('div', { class: 'bar' }, logo(), h('strong', { class: 'titolo' }, 'Scegli l\'utente'), h('div', { class: 'sp' }), holdGear(() => { manage = true; render(); }));
+  const tiles = h('div', { class: 'pgrid' }, profiles.map((p, i) => {
+    const bg = PCOL[i % PCOL.length];
+    return h('div', { class: 'ptile', style: `background:${bg};color:${textOn(bg)}` },
+      h('button', { class: 'pname', onclick: () => openProfile(p.id, manage) }, p.name),
+      manage && h('div', { class: 'pact' },
+        h('button', { onclick: () => renameProfile(p.id) }, '✎ Rinomina'),
+        h('button', { onclick: () => copyProfile(p.id) }, '⧉ Copia'),
+        h('button', { class: 'dan', onclick: () => deleteProfile(p.id) }, '🗑 Elimina')));
+  }));
+  const body = h('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column' },
+    manage && h('div', { class: 'phint' }, 'Tocca un nome per aprirlo in modifica. Con «Copia» parti da una configurazione già pronta. Quando hai finito premi «Fine».'),
+    tiles);
+  return [bar, body];
 }
 
 /* ---------- avvio ---------- */
 (async function main() {
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { }   // i dati non vengono cancellati dal browser
   let first = false;
-  try { await idb.open(); state = await idb.get('state'); } catch (e) { console.warn('IndexedDB non disponibile', e); }
-  if (!state) { state = demo(); first = true; }
-  normalize(state);
-  view = { t: 'grid', id: state.home };
-  // Esercizio pronto (ci sono già i dati di esempio dal primo avvio) → si apre l'esercizio;
-  // altrimenti si apre la Configurazione (modalità modifica)
-  edit = !esercizioPronto();
-  if (first) save();
+  try { await idb.open(); } catch (e) { console.warn('IndexedDB non disponibile', e); }
+  let list = null; try { list = await kvGet('profiles'); } catch { }
+  if (!Array.isArray(list) || !list.length) {
+    list = [{ id: 'p1', name: 'Profilo 1' }];
+    let old = null; try { old = await kvGet('state'); } catch { }   // configurazione precedente ai profili
+    if (old) await kvSet('state:p1', old).catch(console.error); else first = true;
+    await kvSet('profiles', list).catch(console.error);
+  }
+  profiles = list; state = null; curProfile = null;
+  view = { t: 'profiles' }; manage = first;    // si parte dalla scelta dell'utente (al primo avvio, dalla gestione utenti)
   if ('speechSynthesis' in window) speechSynthesis.getVoices();
   render();
 })();
